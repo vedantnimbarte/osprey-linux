@@ -115,7 +115,8 @@ ShellRoot {
                                 visible: !modelData.sep
                                 anchors.fill: parent
                                 radius: 6
-                                color: root.page === modelData.id ? Theme.accent : (rowMouse.containsMouse ? Theme.hover : "transparent")
+                                color: root.page === modelData.id ? Theme.selected : (rowMouse.containsMouse ? Theme.hover : "transparent")
+                                border.color: root.page === modelData.id ? Theme.selectedEdge : "transparent"
                             }
                             RowLayout {
                                 visible: !modelData.sep
@@ -125,7 +126,7 @@ ShellRoot {
                                 Text {
                                     Layout.fillWidth: true
                                     text: modelData.title ?? ""
-                                    color: root.page === modelData.id ? Theme.onAccent : Theme.text
+                                    color: root.page === modelData.id ? Theme.selectedText : Theme.text
                                     elide: Text.ElideRight
                                     font { family: Theme.font; pixelSize: Theme.t(13) }
                                 }

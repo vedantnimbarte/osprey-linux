@@ -152,6 +152,18 @@ PanelWindow {
                 color: Theme.dock
                 border.color: Theme.stroke
                 GlassEdge {}
+                Repeater {          // HUD themes: tick marks along the Dock's open edge, a longer one every fifth
+                    model: Theme.hud ? Math.floor(((dock.vertical ? bg.height : bg.width) - 8) / 8) : 0
+                    Rectangle {
+                        required property int index
+                        readonly property bool major: index % 5 === 0
+                        width: dock.vertical ? (major ? 7 : 3) : 1
+                        height: dock.vertical ? 1 : (major ? 7 : 3)
+                        x: dock.vertical ? (dock.edge === "left" ? bg.width - width : 0) : index * 8 + 8
+                        y: dock.vertical ? index * 8 + 8 : 0
+                        color: Theme.a(Theme.accent, major ? 0.8 : 0.4)
+                    }
+                }
             }
 
             Grid {
@@ -210,7 +222,7 @@ PanelWindow {
                             live: false
                             constraintSize: Qt.size(parent.width, parent.height)
                         }
-                        IconImage {
+                        SymIcon {
                             anchors { right: parent.right; bottom: parent.bottom }
                             implicitSize: parent.width * 0.4
                             source: Apps.icon(Apps.forClass(Hypr.cls(mini.modelData)), Hypr.cls(mini.modelData))

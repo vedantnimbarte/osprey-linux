@@ -101,14 +101,15 @@ Popup {
             visible: !row.sep
             anchors.fill: parent
             radius: Theme.r(5)
-            color: row.hovered && row.on ? Theme.accent : "transparent"
+            color: row.hovered && row.on ? Theme.selected : "transparent"
+            border.color: row.hovered && row.on ? Theme.selectedEdge : "transparent"
         }
         Text {
             visible: !row.sep && !!row.modelData.checked
             x: 8
             anchors.verticalCenter: parent.verticalCenter
             text: "✓"
-            color: row.hovered && row.on ? Theme.onAccent : Theme.text
+            color: row.hovered && row.on ? Theme.selectedText : Theme.text
             font { family: Theme.font; pixelSize: Theme.t(12) }
         }
         Text {
@@ -117,7 +118,7 @@ Popup {
             x: 24
             anchors.verticalCenter: parent.verticalCenter
             text: row.sep ? "" : row.modelData.text
-            color: row.hovered && row.on ? Theme.onAccent : row.on ? Theme.text : Theme.textDim
+            color: row.hovered && row.on ? Theme.selectedText : row.on ? Theme.text : Theme.textDim
             font { family: Theme.font; pixelSize: Theme.t(13) }
         }
         Text {
@@ -125,7 +126,7 @@ Popup {
             visible: !row.sep
             anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
             text: row.sep ? "" : row.modelData.sub ? "›" : (row.modelData.key ?? "")
-            color: row.hovered && row.on ? Theme.onAccent : Theme.textDim
+            color: row.hovered && row.on ? Theme.selectedText : Theme.textDim
             font { family: Theme.font; pixelSize: row.sep || !row.modelData.sub ? 12 : 15 }
         }
         HoverHandler { id: hover; enabled: !row.sep }

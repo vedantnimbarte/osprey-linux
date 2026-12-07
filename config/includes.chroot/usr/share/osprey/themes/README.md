@@ -42,6 +42,21 @@ Switch in System Settings › Appearance, Search ("theme", or ⌃⇧⌘Space), o
   - `glass`: translucent, blurred panels (`false` = solid). `shadow`: window shadows.
   - `activeBorder`/`inactiveBorder`: `#rrggbb` or `#rrggbbaa`. They default to the accent colour and to `muted`.
   - `font`, `monoFont`, `icons`: names of installed fonts and an installed icon theme.
+  - `displayFont`: the font for clocks and headings (default: `font`). `fontScale` (0.8–1.5): makes the shell's
+    text larger or smaller, for a `font` that runs small or large.
+  - `cursor`: an installed pointer theme (default `Bibata-Modern-Classic`).
+  - `hud`: `true` gives the shell a sci-fi HUD look (Arc HUD): accent outlines, corner brackets and scanlines on
+    panels that unfold as they open, every icon in the accent colour, square segmented controls, capital
+    labels, live processor, memory and network readouts in the menu bar, a Dock with tick marks, turning rings
+    on the Clock widget, notifications that type out, windows with a turning accent border, a short
+    intro when the theme starts, a HUD lock screen and optional interface sounds (Settings › Sound). Increase
+    contrast turns it off; Reduce motion keeps the look and stops the animations. A bundled HUD theme can add
+    `lock-ring.png` (transparent, square) for the lock and login screens to show behind the clock.
+- **rings** (optional, HUD themes): rings that turn over a wallpaper, `{"wallpapers/1.png": [x, y, dashes, arcs]}`:
+  the centre as fractions of the picture's width and height, then the radii of a dashed ring and of three arcs
+  as fractions of its height. Put them in the gaps of the picture's own rings.
+- **Login screen**: Settings › Appearance › Use on the login screen shows a bundled theme there, for every account
+  (`/etc/osprey/login-theme.json`, written by `osprey-theme login-screen` as root).
   - `gtk`: `"colors"` (default) recolours GTK apps. `"adwaita"` keeps the stock Adwaita look.
 - **wallpapers** (optional): a list of pictures. Without it, every picture in `wallpapers/` is used, in name order.
   The first one becomes the desktop picture when you switch to the theme, unless you chose your own picture.

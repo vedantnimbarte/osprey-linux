@@ -189,7 +189,8 @@ ShellRoot {
                                 visible: !item.modelData.head
                                 anchors.fill: parent
                                 radius: 6
-                                color: item.on ? Theme.accent : (rowMouse.containsMouse ? Theme.hover : "transparent")
+                                color: item.on ? Theme.selected : (rowMouse.containsMouse ? Theme.hover : "transparent")
+                                border.color: item.on ? Theme.selectedEdge : "transparent"
                             }
                             RowLayout {
                                 visible: !item.modelData.head
@@ -199,7 +200,7 @@ ShellRoot {
                                     implicitSize: item.modelData.vol ? 16 : 20
                                     name: item.modelData.disk ? root.diskIcon(item.modelData.disk)
                                         : item.modelData.vol?.locked ? "dialog-password-symbolic" : "drive-harddisk-symbolic"
-                                    color: item.on ? Theme.onAccent : Theme.text
+                                    color: item.on ? Theme.selectedText : Theme.text
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
@@ -207,7 +208,7 @@ ShellRoot {
                                     Text {
                                         Layout.fillWidth: true
                                         text: item.modelData.disk ? root.diskName(item.modelData.disk) : item.modelData.vol ? root.volName(item.modelData.vol) : ""
-                                        color: item.on ? Theme.onAccent : Theme.text
+                                        color: item.on ? Theme.selectedText : Theme.text
                                         elide: Text.ElideRight
                                         font { family: Theme.font; pixelSize: Theme.t(13) }
                                     }
@@ -216,7 +217,7 @@ ShellRoot {
                                         Layout.fillWidth: true
                                         implicitHeight: 3
                                         frac: (item.modelData.vol?.used ?? 0) / Math.max(1, item.modelData.vol?.size ?? 1)
-                                        fill: item.on ? Theme.onAccent : frac > 0.9 ? Theme.red : Theme.accent
+                                        fill: item.on ? Theme.selectedText : frac > 0.9 ? Theme.red : Theme.accent
                                     }
                                 }
                             }

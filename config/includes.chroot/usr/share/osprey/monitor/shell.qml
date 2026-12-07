@@ -258,7 +258,8 @@ ShellRoot {
                     readonly property bool sel: model.pid === root.selPid
                     width: ListView.view.width
                     height: 24
-                    color: sel ? Theme.accent : index % 2 ? Theme.a(Theme.text, 0.035) : "transparent"
+                    color: sel ? Theme.selected : index % 2 ? Theme.a(Theme.text, 0.035) : "transparent"
+                    border.color: sel ? Theme.selectedEdge : "transparent"
                     RowLayout {
                         anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
                         spacing: 8
@@ -274,7 +275,7 @@ ShellRoot {
                             Text {
                                 Layout.fillWidth: true
                                 text: row.model.name
-                                color: row.sel ? Theme.onAccent : Theme.text
+                                color: row.sel ? Theme.selectedText : Theme.text
                                 elide: Text.ElideRight
                                 font { family: Theme.font; pixelSize: Theme.t(12) }
                             }
@@ -283,12 +284,12 @@ ShellRoot {
                                 implicitWidth: agentText.implicitWidth + 12
                                 implicitHeight: 16
                                 radius: 8
-                                color: row.sel ? Theme.a(Theme.onAccent, 0.25) : Theme.a(Theme.accent, 0.22)
+                                color: row.sel ? Theme.a(Theme.selectedText, 0.25) : Theme.a(Theme.accent, 0.22)
                                 Text {
                                     id: agentText
                                     anchors.centerIn: parent
                                     text: I18n.tr("Agent · ") + row.model.agent
-                                    color: row.sel ? Theme.onAccent : Theme.text
+                                    color: row.sel ? Theme.selectedText : Theme.text
                                     font { family: Theme.font; pixelSize: Theme.t(10) }
                                 }
                             }
@@ -300,7 +301,7 @@ ShellRoot {
                                 Layout.preferredWidth: modelData[2]
                                 horizontalAlignment: modelData[0] === "user" ? Text.AlignLeft : Text.AlignRight
                                 text: root.cell(modelData[0], row.model[modelData[0]])
-                                color: row.sel ? Theme.onAccent : modelData[0] === "user" ? Theme.textDim : Theme.text
+                                color: row.sel ? Theme.selectedText : modelData[0] === "user" ? Theme.textDim : Theme.text
                                 elide: Text.ElideRight
                                 font { family: Theme.font; pixelSize: Theme.t(12) }
                             }

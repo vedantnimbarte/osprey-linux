@@ -19,7 +19,7 @@ Singleton {
         shutdown: ["Are you sure you want to shut down your computer now?", "Shut Down"],
     })
 
-    function lock() { Hypr.sh("pidof hyprlock || hyprlock -c " + Theme.share + "/hypr/hyprlock.conf") }
+    function lock() { Theme.sound("lock"); Hypr.sh("pidof hyprlock || hyprlock -c " + Theme.share + "/hypr/hyprlock.conf") }
     function sleep() { lock(); Quickshell.execDetached(["systemctl", "suspend"]) }
     function hibernate() { lock(); Quickshell.execDetached(["systemctl", "hibernate"]) }
     // System Settings › Battery › Hibernate, once the restart that sets it up has happened.
@@ -71,6 +71,7 @@ Singleton {
             radius: Theme.r(14)
             color: Theme.panel
             border.color: Theme.stroke
+            GlassEdge {}
             focus: true
             Keys.onEscapePressed: root.cancel()
             Keys.onReturnPressed: root.confirm()

@@ -36,6 +36,23 @@ ShellRoot {
     // Session: the Osprey desktop, or Game Mode (Steam Big Picture in gamescope) once Steam is installed.
     property string session: "desktop"
     property bool hasGame: false
+
+    // Settings › Appearance › Use on the login screen: /etc/osprey/login-theme.json (written by osprey-theme,
+    // a theme that comes with Osprey). Without it, the standard look below.
+    property var look: ({})
+    FileView {
+        path: "/etc/osprey/login-theme.json"
+        printErrors: false
+        onLoaded: { try { root.look = JSON.parse(text()) } catch (e) { root.look = {} } }
+    }
+    readonly property bool hud: look.hud === true
+    readonly property color accent: look.colors?.accent ?? "white"
+    readonly property string font: look.font || "Inter"
+    readonly property string display: look.displayFont || "Inter"
+    // Text, and the fill and outline of the fields and avatar.
+    readonly property color ink: hud ? accent : "white"
+    readonly property color field: hud ? Qt.rgba(0, 0, 0, 0.45) : Qt.rgba(1, 1, 1, 0.18)
+    readonly property color edge: hud ? accent : "transparent"
     Process {
         running: true
         command: ["sh", "-c", "command -v gamescope >/dev/null && [ -x /usr/games/steam ] && echo yes"]
@@ -86,7 +103,7 @@ ShellRoot {
             Image {
                 id: wall
                 anchors.fill: parent
-                source: "/usr/share/osprey/wallpapers/default.jpg"
+                source: root.look.wallpaper ? "file://" + root.look.wallpaper : "/usr/share/osprey/wallpapers/default.jpg"
                 fillMode: Image.PreserveAspectCrop
                 sourceSize: Qt.size(win.width, win.height)
                 visible: false
@@ -95,9 +112,16 @@ ShellRoot {
                 anchors.fill: parent
                 source: wall
                 blurEnabled: true
-                blur: 1.0
+                blur: root.hud ? 0.7 : 1.0
                 blurMax: 48
-                brightness: -0.15
+                brightness: root.hud ? -0.5 : -0.15     // HUD: dimmer, so the rings in front stand out
+            }
+            Image {             // HUD themes: the reactor rings in the middle, as on the lock screen
+                visible: root.hud && win.primary && root.look.lockRing !== ""
+                anchors { centerIn: parent; verticalCenterOffset: -40 }
+                width: 360; height: 360
+                source: root.look.lockRing ? "file://" + root.look.lockRing : ""
+                sourceSize: Qt.size(360, 360)
             }
 
             SystemClock { id: clock; precision: SystemClock.Minutes }
@@ -109,14 +133,15 @@ ShellRoot {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatDateTime(clock.date, "dddd, MMMM d")
-                    color: Qt.rgba(1, 1, 1, 0.85)
-                    font { family: "Inter"; pixelSize: 22; weight: Font.Medium }
+                    color: root.hud ? root.accent : Qt.rgba(1, 1, 1, 0.85)
+                    opacity: root.hud ? 0.75 : 1
+                    font { family: root.font; pixelSize: 22; weight: Font.Medium; capitalization: root.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: root.hud ? 3 : 0 }
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatDateTime(clock.date, "h:mm AP").replace(/\s*[AP]M$/i, "")
-                    color: Qt.rgba(1, 1, 1, 0.92)
-                    font { family: "Inter"; pixelSize: 110; weight: Font.Bold }
+                    color: root.hud ? root.accent : Qt.rgba(1, 1, 1, 0.92)
+                    font { family: root.display; pixelSize: root.hud ? 84 : 110; weight: Font.Bold }
                 }
             }
 
@@ -138,13 +163,14 @@ ShellRoot {
                 // Avatar: initial in a circle (click to switch user when there are several).
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
-                    implicitWidth: 76; implicitHeight: 76; radius: 38
-                    color: Qt.rgba(1, 1, 1, 0.2)
+                    implicitWidth: 76; implicitHeight: 76; radius: root.hud ? 0 : 38
+                    color: root.hud ? root.field : Qt.rgba(1, 1, 1, 0.2)
+                    border.color: root.edge
                     Text {
                         anchors.centerIn: parent
                         text: (root.user?.full ?? "?").charAt(0).toUpperCase()
-                        color: "white"
-                        font { family: "Inter"; pixelSize: 32; weight: Font.DemiBold }
+                        color: root.ink
+                        font { family: root.hud ? root.display : "Inter"; pixelSize: 32; weight: Font.DemiBold }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -155,14 +181,15 @@ ShellRoot {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: root.user?.full ?? ""
-                    color: "white"
-                    font { family: "Inter"; pixelSize: 15; weight: Font.DemiBold }
+                    color: root.ink
+                    font { family: root.font; pixelSize: root.hud ? 17 : 15; weight: Font.DemiBold; capitalization: root.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: root.hud ? 2 : 0 }
                 }
                 Rectangle {          // network account name (Other User)
                     Layout.alignment: Qt.AlignHCenter
                     visible: root.user?.other ?? false
-                    implicitWidth: 220; implicitHeight: 34; radius: 17
-                    color: Qt.rgba(1, 1, 1, 0.18)
+                    implicitWidth: 220; implicitHeight: 34; radius: root.hud ? 0 : 17
+                    color: root.field
+                    border.color: root.edge
                     TextInput {
                         id: acct
                         anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
@@ -183,8 +210,9 @@ ShellRoot {
                 }
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
-                    implicitWidth: 220; implicitHeight: 34; radius: 17
-                    color: Qt.rgba(1, 1, 1, 0.18)
+                    implicitWidth: 220; implicitHeight: 34; radius: root.hud ? 0 : 17
+                    color: root.field
+                    border.color: root.edge
                     TextInput {
                         id: pw
                         anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
@@ -192,7 +220,7 @@ ShellRoot {
                         horizontalAlignment: TextInput.AlignHCenter
                         echoMode: TextInput.Password
                         passwordCharacter: "●"
-                        color: "white"
+                        color: root.ink
                         font { family: "Inter"; pixelSize: 14 }
                         focus: win.primary
                         enabled: Greetd.state === GreetdState.Inactive
@@ -200,8 +228,9 @@ ShellRoot {
                         Text {
                             visible: !pw.text
                             anchors.centerIn: parent
-                            text: I18n.tr("Enter Password")
-                            color: Qt.rgba(1, 1, 1, 0.6)
+                            text: root.hud ? I18n.tr("Enter Password").toUpperCase() : I18n.tr("Enter Password")
+                            color: root.hud ? root.accent : Qt.rgba(1, 1, 1, 0.6)
+                            opacity: root.hud ? 0.7 : 1
                             font: pw.font
                         }
                     }
@@ -240,8 +269,9 @@ ShellRoot {
                     delegate: Text {
                         required property var modelData
                         text: modelData[0]
-                        color: Qt.rgba(1, 1, 1, 0.75)
-                        font { family: "Inter"; pixelSize: 12 }
+                        color: root.hud ? root.accent : Qt.rgba(1, 1, 1, 0.75)
+                        opacity: root.hud ? 0.8 : 1
+                        font { family: root.font; pixelSize: root.hud ? 14 : 12; capitalization: root.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: root.hud ? 2 : 0 }
                         MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: Quickshell.execDetached(["systemctl", modelData[1]]) }
                     }
                 }

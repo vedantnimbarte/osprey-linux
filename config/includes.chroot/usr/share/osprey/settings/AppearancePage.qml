@@ -106,6 +106,28 @@ Page {
     }
     Caption { text: I18n.tr("A theme sets the colours, corners, gaps and blur of the desktop and windows, and colours the terminal, GTK apps, Neovim, btop, VS Code and Zed. Auto uses Osprey Light by day and Osprey Dark from 7 PM. Pick one quickly with ⌃⇧⌘Space.") }
 
+    // The login screen's look is for every account: settings-root writes /etc/osprey/login-theme.json.
+    property string loginTheme: ""
+    FileView {
+        id: loginFile
+        path: "/etc/osprey/login-theme.json"
+        printErrors: false
+        onLoaded: { try { page.loginTheme = JSON.parse(text()).id ?? "" } catch (e) { page.loginTheme = "" } }
+        onLoadFailed: page.loginTheme = ""
+    }
+    Command { id: loginHelper; onDone: loginFile.reload() }
+    Group {
+        SRow {
+            label: I18n.tr("Use on the login screen")
+            detail: loginHelper.error || I18n.tr("Shows this theme when the computer starts, for every account. Themes that come with Osprey only.")
+            Toggle {
+                checked: page.loginTheme !== "" && page.loginTheme === page.chosen
+                enabled: !loginHelper.running && page.chosen !== "auto" && !(page.themes.find(t => t.id === page.chosen)?.user ?? true)
+                onToggled: on => loginHelper.root(["login-theme", on ? page.chosen : "off"])
+            }
+        }
+    }
+
     Header { text: I18n.tr("More Themes") }
     Group {
         SRow {

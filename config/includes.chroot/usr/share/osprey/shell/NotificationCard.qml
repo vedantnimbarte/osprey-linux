@@ -11,6 +11,7 @@ Rectangle {
     radius: Theme.r(16)
     color: Theme.panel
     border.color: Theme.stroke
+    transform: HudReveal { open: true }
     GlassEdge {}
 
     MouseArea {
@@ -25,9 +26,10 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
         spacing: 10
 
-        IconImage {
+        SymIcon {
             Layout.alignment: Qt.AlignTop
             implicitSize: 34
+            hudTint: !card.notification.image       // a picture the app sent stays as it is
             source: card.notification.image || Quickshell.iconPath(card.notification.appIcon || card.notification.desktopEntry || "", "dialog-information")
         }
 
@@ -45,21 +47,41 @@ Rectangle {
                 }
                 Text {
                     text: card.notification.appName
-                    color: Theme.textDim
-                    font { family: Theme.font; pixelSize: Theme.t(11) }
+                    color: Theme.hud ? Theme.accent : Theme.textDim
+                    font { family: Theme.font; pixelSize: Theme.t(11); capitalization: Theme.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: Theme.spread }
                 }
             }
             Text {
+                id: body
+                // HUD themes: a plain-text body types itself out. This Text keeps the full body's size while
+                // the copy on top of it types.
+                readonly property bool typing: Theme.hud && Theme.motion && text.indexOf("<") < 0
+                property int shown: 0
                 Layout.fillWidth: true
                 visible: text !== ""
                 text: card.notification.body
                 textFormat: Text.StyledText
-                color: Theme.text
+                color: typeIn.running ? "transparent" : Theme.text
                 opacity: 0.85
                 wrapMode: Text.Wrap
                 maximumLineCount: 4
                 elide: Text.ElideRight
                 font { family: Theme.font; pixelSize: Theme.t(12) }
+                NumberAnimation on shown {
+                    id: typeIn
+                    running: body.typing
+                    from: 0; to: body.text.length
+                    duration: Math.min(900, body.text.length * 15)
+                }
+                Text {
+                    visible: typeIn.running
+                    width: parent.width
+                    text: body.text.slice(0, body.shown)
+                    color: Theme.text
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 4
+                    font: body.font
+                }
             }
             RowLayout {
                 visible: card.notification.actions.some(a => a.identifier !== "default")

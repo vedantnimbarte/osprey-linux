@@ -32,6 +32,7 @@ PanelWindow {
         field.text = ""
         current = 0
         visible = true
+        Theme.sound("open")
     }
     function launch(e) { visible = false; Apps.launch(e) }
     onVisibleChanged: if (visible) Qt.callLater(() => field.forceActiveFocus())

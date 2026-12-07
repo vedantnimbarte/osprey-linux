@@ -21,7 +21,7 @@ Row {
         ]
         delegate: Rectangle {
             required property var modelData
-            width: 13; height: 13; radius: 6.5
+            width: 13; height: 13; radius: Theme.hud ? 0 : 6.5       // HUD themes: square
             color: dots.hot ? modelData.col : Theme.a(Theme.text, 0.26)
             border.color: Theme.a(Theme.text, 0.12)
             Behavior on color { ColorAnimation { duration: 120 } }

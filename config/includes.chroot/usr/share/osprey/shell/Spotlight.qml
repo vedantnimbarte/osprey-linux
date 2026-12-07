@@ -76,9 +76,9 @@ PanelWindow {
     // System Settings pages, found by name or by a few words people search for.
     readonly property var settingsPages: [
         ["wifi", "Wi-Fi", "network internet wireless", "network-wireless"], ["bluetooth", "Bluetooth", "headphones mouse pair", "bluetooth"],
-        ["phone", "Phone", "android iphone kde connect airdrop localsend", "phone"], ["appearance", "Appearance", "theme themes dark light mode wallpaper background colors", "preferences-desktop-theme"],
+        ["phone", "Phone", "android iphone kde connect airdrop localsend", "phone"], ["appearance", "Appearance", "theme themes dark light mode wallpaper background colors hud sci-fi", "preferences-desktop-theme"],
         ["desktop", "Desktop & Dock", "hot corners windows tiling dock size magnification hide position", "user-desktop"], ["widgets", "Widgets", "desktop clock calendar weather world timers alarms music playing battery monitor notes backups updates ask", "view-grid"], ["displays", "Displays", "monitor resolution scale night light shift", "video-display"],
-        ["sound", "Sound", "volume speakers microphone output input", "audio-volume-high"], ["focus", "Focus", "do not disturb notifications", "notifications-disabled"],
+        ["sound", "Sound", "volume speakers microphone output input interface sounds", "audio-volume-high"], ["focus", "Focus", "do not disturb notifications", "notifications-disabled"],
         ["keyboard", "Keyboard", "shortcuts layout repeat command key", "input-keyboard"], ["trackpad", "Trackpad & Mouse", "scroll tap pointer speed", "input-touchpad"],
         ["password", "Fingerprint & Password", "touch id login", "dialog-password"], ["printers", "Printers & Scanners", "print scan", "printer"],
         ["ai", "AI Settings", "claude ollama agents model api keys dictation", "starred"], ["backup", "Backups", "backup restore external disk time machine", "document-open-recent"],
@@ -98,6 +98,7 @@ PanelWindow {
         context = ""; image = ""
         query = ""; input.text = ""
         current = 0
+        if (!visible) Theme.sound("open")
         visible = true
         if (m === "search") { installedProc.running = true; indexProbe.running = true; themeProc.running = true }
         if (m === "clipboard") { clips = []; clipProc.running = true }
@@ -337,6 +338,7 @@ PanelWindow {
         radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
+        transform: HudReveal { open: spot.visible }
         GlassEdge {}
         MouseArea { anchors.fill: parent }    // swallow clicks inside
 
@@ -439,7 +441,15 @@ PanelWindow {
                 width: list.width
                 height: 40
                 radius: Theme.r(8)
-                color: index === spot.current ? Theme.accent : (rowMouse.containsMouse ? Theme.hover : "transparent")
+                color: index === spot.current ? Theme.selected : (rowMouse.containsMouse ? Theme.hover : "transparent")
+                border.color: index === spot.current ? Theme.selectedEdge : "transparent"
+                Text {      // HUD: a chevron marks the chosen row
+                    visible: Theme.hud && index === spot.current
+                    anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter }
+                    text: "›"
+                    color: Theme.accent
+                    font { family: Theme.display; pixelSize: Theme.t(16) }
+                }
                 RowLayout {
                     anchors { fill: parent; leftMargin: 10; rightMargin: 12 }
                     spacing: 10
@@ -450,7 +460,7 @@ PanelWindow {
                             size: 28
                             source: visible ? Quickshell.iconPath(modelData.icon || "", "application-x-executable") : ""
                         }
-                        IconImage {
+                        SymIcon {
                             visible: modelData.kind !== "Application"
                             anchors.centerIn: parent
                             implicitSize: 26

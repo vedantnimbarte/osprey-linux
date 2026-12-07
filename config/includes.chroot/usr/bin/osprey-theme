@@ -8,9 +8,10 @@
                                   picture is kept; settings "wallpaperRotate" (off|15m|1h|1d) cycles them
   osprey-theme install URL          install a theme from a git repository (https)
   osprey-theme remove NAME          remove a theme you installed
+  osprey-theme login-screen NAME|off   (root) the login screen's look: a theme that comes with Osprey
 A theme is a folder with theme.json and optional wallpapers/*.jpg|png. Bundled: /usr/share/osprey/themes,
 yours: ~/.local/share/osprey/themes. Format: /usr/share/osprey/themes/README.md.
-Applying writes ~/.config/osprey/theme.json (shell), theme.lua (Hyprland) and colours for Ptyxis, kitty, GTK, Neovim,
+Applying writes ~/.config/osprey/theme.json (shell), theme.lua (Hyprland), lock.conf (lock screen) and colours for Ptyxis, kitty, GTK, Neovim,
 btop, VS Code and Zed. Apps you gave your own colour scheme are left alone."""
 import glob
 import json
@@ -29,6 +30,7 @@ CONF = os.path.join(HOME, ".config", "osprey")
 SETTINGS = os.path.join(CONF, "settings.json")
 CURRENT = os.path.join(CONF, "theme.json")
 BUILTIN_WALLPAPERS = "/usr/share/osprey/wallpapers"
+LOGIN = "/etc/osprey/login-theme.json"     # read by the login screen (greeter/shell.qml)
 COLORS = ("background", "surface", "foreground", "muted", "accent", "red", "green", "yellow", "orange", "blue", "magenta", "cyan")
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 HEXA = re.compile(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
@@ -37,7 +39,8 @@ FONT = re.compile(r"[A-Za-z0-9 ._+-]{1,60}")    # font and icon theme names
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
 IMAGES = (".jpg", ".jpeg", ".png", ".webp")
 DEFAULT_STYLE = {"radius": 12, "gapsIn": 4, "gapsOut": 8, "border": 1, "glass": True, "shadow": True,
-                 "font": "Inter", "monoFont": "JetBrains Mono", "icons": "Papirus-Dark", "gtk": "colors"}
+                 "font": "Inter", "monoFont": "JetBrains Mono", "icons": "Papirus-Dark", "gtk": "colors", "hud": False,
+                 "cursor": "Bibata-Modern-Classic"}
 
 
 # ------------------------------------------------------------------ loading
@@ -67,14 +70,17 @@ def validate(raw, d):
     for key, v in (raw.get("style") or {}).items():
         if key in ("radius", "gapsIn", "gapsOut", "border") and isinstance(v, (int, float)) and not isinstance(v, bool):
             s[key] = int(max(0, min(v, 32 if key == "radius" else 40)))
-        elif key in ("glass", "shadow") and isinstance(v, bool):
+        elif key == "fontScale" and isinstance(v, (int, float)) and not isinstance(v, bool):
+            s[key] = round(max(0.8, min(float(v), 1.5)), 2)
+        elif key in ("glass", "shadow", "hud") and isinstance(v, bool):
             s[key] = v
-        elif key in ("font", "monoFont", "icons") and isinstance(v, str) and FONT.fullmatch(v):
+        elif key in ("font", "monoFont", "icons", "displayFont", "cursor") and isinstance(v, str) and FONT.fullmatch(v):
             s[key] = v
         elif key in ("activeBorder", "inactiveBorder") and isinstance(v, str) and HEXA.fullmatch(v):
             s[key] = v.lower()
         elif key == "gtk" and v in ("colors", "adwaita"):
             s[key] = v
+    s.setdefault("displayFont", s["font"])
     s.setdefault("activeBorder", colors["accent"] + "99")
     s.setdefault("inactiveBorder", colors["muted"] + "66")
     name = raw.get("name") if isinstance(raw.get("name"), str) and NAME.fullmatch(raw["name"]) else os.path.basename(d)
@@ -84,8 +90,18 @@ def validate(raw, d):
     else:
         walls = sorted(glob.glob(os.path.join(d, "wallpapers", "*")))
     walls = [os.path.realpath(w) for w in walls if w.lower().endswith(IMAGES) and os.path.isfile(w)]
+    # HUD themes: rings that turn over a wallpaper, {"wallpapers/1.png": [x, y, dashes, arcs]}: the centre and the
+    # two radii as fractions of the picture's width, height and height.
+    rings = {}
+    for k, v in (raw.get("rings") or {}).items() if isinstance(raw.get("rings"), dict) else ():
+        p = os.path.realpath(os.path.join(d, k)) if isinstance(k, str) else ""
+        if p in walls and isinstance(v, list) and len(v) == 4 and all(
+                isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 1 for x in v):
+            rings[p] = [float(x) for x in v]
+    ring = os.path.join(d, "lock-ring.png")      # HUD lock screen: drawn behind the clock
     return {"id": os.path.basename(d), "name": name, "dark": raw.get("dark") is not False, "colors": colors,
-            "terminal": [x.lower() for x in term], "style": s, "wallpapers": walls, "user": d.startswith(USER)}
+            "terminal": [x.lower() for x in term], "style": s, "wallpapers": walls, "user": d.startswith(USER),
+            "lockRing": ring if s["hud"] and os.path.isfile(ring) else "", "rings": rings}
 
 
 def load(tid):
@@ -164,13 +180,20 @@ def rgba(h):
 
 def hypr_lua(t):
     s, c = t["style"], t["colors"]
+    # HUD themes: an accent-to-blue border that osprey.lua turns slowly around the focused window, and accent
+    # title text.
+    # (Hyprland's Lua config takes a gradient as a table.)
+    border = (f'{{ colors = {{ "{rgba(c["accent"] + "ee")}", "{rgba(c["blue"] + "ee")}" }}, angle = 45 }}' if s["hud"]
+              else f'"{rgba(s["activeBorder"])}"')
     return ("-- Written by osprey-theme; read by osprey.lua. Change themes in System Settings > Appearance.\nreturn {\n"
             f'\tid = "{t["id"]}",\n\tradius = {s["radius"]},\n\tgapsIn = {s["gapsIn"]},\n\tgapsOut = {s["gapsOut"]},\n'
             f'\tborder = {s["border"]},\n\tblur = {"true" if s["glass"] else "false"},\n'
             f'\tshadow = {"true" if s["shadow"] else "false"},\n'
-            f'\tactiveBorder = "{rgba(s["activeBorder"])}",\n\tinactiveBorder = "{rgba(s["inactiveBorder"])}",\n'
+            f'\tactiveBorder = {border},\n\tinactiveBorder = "{rgba(s["inactiveBorder"])}",\n'
+            f'\thud = {"true" if s["hud"] else "false"},\n\tcursor = "{s["cursor"]}",\n'
             # Title bars Hyprland draws (hyprbars): like GTK header bars and Osprey's window buttons.
-            f'\tfont = "{s["font"]}",\n\ttitleBar = "{rgba(c["surface"])}",\n\ttitleText = "{rgba(c["foreground"])}",\n'
+            f'\tfont = "{s["font"]}",\n\ttitleBar = "{rgba(c["surface"])}",\n'
+            f'\ttitleText = "{rgba(c["accent" if s["hud"] else "foreground"])}",\n'
             f'\tred = "{rgba(c["red"])}",\n\tyellow = "{rgba(c["yellow"])}",\n\tgreen = "{rgba(c["green"])}",\n'
             f'\tbuttonIcon = "{rgba(c["background"])}",\n\tbuttonIdle = "{rgba(c["foreground"][:7] + "42")}",\n}}\n')
 
@@ -527,6 +550,24 @@ GTK_CSS_DEFAULT = ('@import url("osprey-theme.css");\n'
                    "/* Your own GTK tweaks go below. Colours and window buttons come from osprey-theme.css (written by Osprey). */\n")
 
 
+def lock_conf(t):
+    """~/.config/osprey/lock.conf, sourced by hyprlock.conf: its look for this theme. Empty keeps Osprey's lock screen."""
+    if not t["style"]["hud"]:
+        return "# Written by osprey-theme: the standard lock screen.\n"
+    c, s = t["colors"], t["style"]
+    acc = c["accent"][1:]
+    lines = ["# Written by osprey-theme: HUD lock screen for " + t["name"] + ".",
+             f"$font = {s['font']}", f"$clockFont = {s['displayFont']}",
+             f"$text = rgba({acc}ee)", f"$dim = rgba({acc}aa)",
+             "$clockSize = 84", "$brightness = 0.45", "$fieldRounding = 0", "$fieldOutline = 2",
+             f"$fieldOuter = rgba({acc}cc)", f"$fieldInner = rgba({c['background'][1:]}cc)",
+             f"$placeholder = <span foreground=\"##{acc}aa\">ENTER PASSWORD</span>"]
+    if t["lockRing"]:
+        lines += ["image {", "    monitor =", f"    path = {t['lockRing']}", "    size = 360", "    rounding = -1",
+                  "    border_size = 0", "    position = 0, 40", "    halign = center", "    valign = center", "}"]
+    return "\n".join(lines) + "\n"
+
+
 def run(*cmd):
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -562,6 +603,7 @@ def apply():
 
     write(CURRENT, json.dumps(t, indent=2) + "\n")
     hypr_changed = write(os.path.join(CONF, "theme.lua"), hypr_lua(t))
+    write(os.path.join(CONF, "lock.conf"), lock_conf(t))
     if write(os.path.join(HOME, ".config", "kitty", "osprey-colors.conf"), kitty(t)):
         run("pkill", "-USR1", "-x", "kitty")          # kitty re-reads its config
     for v in ("gtk-3.0", "gtk-4.0"):
@@ -572,6 +614,7 @@ def apply():
                        ("gtk-theme", ("HighContrastInverse" if t["dark"] else "HighContrast") if prefs.get("increaseContrast")
                         else "Adwaita-dark" if t["dark"] else "Adwaita"),
                        ("icon-theme", t["style"]["icons"]),
+                       ("cursor-theme", t["style"]["cursor"]),
                        ("font-name", t["style"]["font"] + " 11"),
                        ("monospace-font-name", t["style"]["monoFont"] + " 11")):
         run("gsettings", "set", "org.gnome.desktop.interface", key, value)
@@ -594,6 +637,8 @@ def apply():
         lock_wallpaper(wall)
     if hypr_changed and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         run("hyprctl", "reload")
+        size = prefs.get("cursorSize")      # Accessibility › Pointer size
+        run("hyprctl", "setcursor", t["style"]["cursor"], str(size if isinstance(size, int) and 16 <= size <= 128 else 24))
     return t
 
 
@@ -628,6 +673,28 @@ def install(url):
         for p in pics[:12]:
             shutil.copyfile(p, os.path.join(dest, "wallpapers", os.path.basename(p)))
         return load(tid)
+
+
+def login_screen(tid):
+    """The login screen's look, for every account: a bundled theme (never one from a home folder), or "off"."""
+    if tid == "off":
+        if os.path.exists(LOGIN):
+            os.remove(LOGIN)
+        return None
+    d = os.path.join(SYSTEM, tid)
+    if not ID.fullmatch(tid) or not os.path.isfile(os.path.join(d, "theme.json")):
+        raise ValueError("only themes that come with Osprey can be used on the login screen")
+    with open(os.path.join(d, "theme.json")) as f:
+        t = validate(json.load(f), d)
+    s = t["style"]
+    data = {"id": t["id"], "name": t["name"], "hud": s["hud"], "colors": t["colors"], "font": s["font"],
+            "displayFont": s["displayFont"], "wallpaper": (t["wallpapers"] or [""])[0], "lockRing": t["lockRing"]}
+    os.makedirs(os.path.dirname(LOGIN), exist_ok=True)
+    with open(LOGIN + ".new", "w") as f:
+        json.dump(data, f, indent=2)
+    os.chmod(LOGIN + ".new", 0o644)
+    os.replace(LOGIN + ".new", LOGIN)
+    return data
 
 
 def next_wallpaper(step=1, quiet=False):
@@ -691,6 +758,8 @@ def main(argv):
         elif cmd == "install" and len(argv) == 3:
             t = install(argv[2])
             print(f"Installed {t['name']}. Use it with: osprey-theme set {t['id']}")
+        elif cmd == "login-screen" and len(argv) == 3:
+            login_screen(argv[2])
         elif cmd == "remove" and len(argv) == 3:
             d = os.path.join(USER, argv[2])
             if not ID.fullmatch(argv[2]) or not os.path.isdir(d):

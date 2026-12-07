@@ -48,10 +48,10 @@ and what's playing, all one click from the menu bar.
 
 ### Themes
 
-The animation at the top shows six of them. Eight themes are built in: Osprey Dark, Osprey Light, Tokyo Night,
-Catppuccin, Gruvbox, Nord, Rosé Pine and Everforest, plus Auto (light by day, dark at night). A theme sets the
-colours, corners, gaps and blur of the whole desktop, colours the terminal, GTK apps, Neovim, btop, VS Code and
-Zed, and brings three wallpapers. Pick one in System Settings › Appearance, or with ⌃⇧⌘Space.
+The animation at the top shows six of them. Nine themes are built in: Osprey Dark, Osprey Light, Tokyo Night,
+Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest and Arc HUD (a sci-fi heads-up display look), plus Auto
+(light by day, dark at night). A theme sets the colours, corners, gaps and blur of the whole desktop, colours the
+terminal, GTK apps, Neovim, btop, VS Code and Zed, and brings three wallpapers. Pick one in System Settings › Appearance, or with ⌃⇧⌘Space.
 
 *Screenshots are from a QEMU virtual machine (software rendering) at 1920×1080.*
 
@@ -94,7 +94,7 @@ Osprey can replace the whole disk, or install into free space next to Windows.
 | Overview | Ctrl+Up / F3 / 3-finger swipe up: live window previews, desktops strip, drag windows between desktops, + adds a desktop, × removes one (its windows move to the one before) |
 | Desktops | Each screen has its own row, as on a Mac. Ctrl+Left/Right or a 3-finger swipe, Ctrl+1…9 (by position) act on the screen you're on. Full-screen apps (green button, ⌃⌘F, videos, games) fill the screen on the desktop they're on. Each screen's menu bar shows its desktop number; click for that screen's desktops, New Desktop, Remove This Desktop |
 | Keys | Super = Cmd. Cmd+C/V/Z/S/W/Q/T... translated per app (Ctrl+Shift in terminals). **Cmd+Tab app switcher** (hold Cmd; Q quits, H hides). Every shortcut can be changed or turned off in System Settings > Keyboard (defaults: `shortcuts.txt`) |
-| Themes | Osprey Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Search or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Search (⌃⇧⌘Space) or by voice; `osprey-theme install <git URL>` adds more (format: `/usr/share/osprey/themes/README.md`) |
+| Themes | Osprey Dark/Light (or Auto by time of day), Tokyo Night, Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest, and **Arc HUD**: a sci-fi heads-up display with glowing panels, a ring clock, an intro, a HUD lock screen and optional interface sounds; each sets colours, corners, gaps, blur and 3 wallpapers (public-domain photos, credits in `themes/CREDITS.md`; ⌃⌥⌘Space, Search or "next wallpaper" cycles them, or auto-rotate in Settings) for the shell and windows, and colours the terminal (Ptyxis, kitty), GTK, Neovim, btop, VS Code and Zed. Switch in Settings > Appearance, Search (⌃⇧⌘Space) or by voice; `osprey-theme install <git URL>` adds more (format: `/usr/share/osprey/themes/README.md`) |
 | System Settings | Wi-Fi, Bluetooth, Network (VPN: WireGuard and OpenVPN import, proxy), Phone, Appearance (themes, wallpaper), Accessibility (zoom, screen reader, larger text and increase contrast in the shell, Osprey's apps and GTK apps, on-screen keyboard, **Sticky Keys and Slow Keys**, reduce motion, pointer size), Desktop & Dock (dock size, magnification, position and auto-hide, hot corners), Widgets, Displays (arrange, resolution, refresh, scale, rotation, automatic rotation on 2-in-1s, mirroring; reverts in 15 s unless kept; Night Light), Battery (health, energy mode, 80% charge limit, **Hibernate**), Sound, Notifications (per app: allow, banners, sound), Focus (Do Not Disturb + schedule), Keyboard (and **Other Languages**: Chinese, Japanese, Korean, Vietnamese and Hindi input with fcitx5, ⌃Space switches), Trackpad & Mouse, Printers & Scanners, **Internet Accounts** (Google, Microsoft 365, Nextcloud, CalDAV for Calendar and Contacts), Users (add, admin, delete, automatic login), Fingerprint & Password (and **PIN unlock** of the encrypted disk with the TPM chip), Firewall (ufw), Date & Time, Language & Region, Default Apps, Login Items, AI, Backups, Snapshots, Software Update (and **firmware updates** through fwupd), About. `osprey-settings get/set` does the same from a terminal |
 | App Store | The Osprey catalog (apps including **Bottles** for Windows programs, developer tools, AI, GPU, input methods for other languages), Flathub search/install (per user, no password), and **Updates**: Osprey, the system and Flathub apps in one list, with Update All |
 | Activity Monitor | Processes by CPU, memory, energy, disk and network; quit or force quit; live graphs (`osprey-monitor`) |
@@ -283,5 +283,6 @@ hardware reboots normally.
 
 Bug reports, hardware reports (`osprey-hwtest`), translations and pull requests are welcome: see
 [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: [SECURITY.md](SECURITY.md), privately. Osprey's own code is under the [GNU GPL v3 or later](LICENSE); the Debian
-packages it installs keep their own licenses, and the theme wallpapers are public domain or CC0
-(`themes/CREDITS.md`).
+packages it installs keep their own licenses, the theme wallpapers are public domain or CC0
+(`themes/CREDITS.md`), and Arc HUD's fonts, Orbitron and Rajdhani (from [google/fonts](https://github.com/google/fonts/tree/main/ofl)),
+are under the SIL Open Font License (`OFL.txt` next to each in `/usr/share/fonts/truetype/`).

@@ -244,11 +244,11 @@ ShellRoot {
                             required property int index
                             readonly property bool on: root.newDays.includes(index + 1)
                             implicitWidth: 26; implicitHeight: 26; radius: 13
-                            color: on ? Theme.accent : Theme.track
+                            color: on ? Theme.selected : Theme.track
                             Text {
                                 anchors.centerIn: parent
                                 text: root.dayNames[parent.index].slice(0, 1)
-                                color: parent.on ? Theme.onAccent : Theme.text
+                                color: parent.on ? Theme.selectedText : Theme.text
                                 font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.DemiBold }
                             }
                             MouseArea {

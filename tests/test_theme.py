@@ -2,6 +2,7 @@
 Run: python3 tests/test_theme.py"""
 import json
 import os
+import re
 import tempfile
 from importlib.machinery import SourceFileLoader
 
@@ -35,7 +36,7 @@ def read(p):
 
 # Every bundled theme is valid and has a wallpaper.
 themes = t.all_themes()
-assert [x["id"] for x in themes][:2] == ["osprey-dark", "osprey-light"] and len(themes) == 8, [x["id"] for x in themes]
+assert [x["id"] for x in themes][:2] == ["osprey-dark", "osprey-light"] and len(themes) == 9, [x["id"] for x in themes]
 assert all(x["wallpapers"] for x in themes if not x["id"].startswith("osprey-")), "theme without wallpaper"
 
 # Old settings (appearance) map to themes; auto follows the clock.
@@ -50,6 +51,8 @@ except ValueError:
     pass
 v = t.validate({"colors": dict.fromkeys(t.COLORS, "#112233"), "style": {"font": "x\"; rm", "radius": 999}}, "/x")
 assert v["style"]["font"] == "Inter" and v["style"]["radius"] == 32 and len(v["terminal"]) == 16
+v = t.validate({"colors": dict.fromkeys(t.COLORS, "#112233"), "style": {"hud": "yes", "displayFont": "x\"; rm"}}, "/x")
+assert v["style"]["hud"] is False and v["style"]["displayFont"] == "Inter" and v["lockRing"] == ""
 
 # Apply: shell, Hyprland, kitty, GTK, Neovim, btop, VS Code and Zed.
 os.makedirs(os.path.join(home, ".config/gtk-4.0"))
@@ -83,6 +86,49 @@ assert vs["workbench.colorCustomizations"]["editor.background"] == "#2e3440" and
 zs = read(".var/app/dev.zed.Zed/config/zed/settings.json")
 assert '"theme": "Osprey"' in zs and "// big" in zs and t.jsonc(zs)["url"] == "https://x//y"
 assert any(c[:3] == ["osprey-settings", "set", "wallpaper"] and "/nord/" in c[3] for c in calls), calls
+assert "standard lock screen" in read(".config/osprey/lock.conf")
+
+# A HUD theme: the shell gets "hud" and the display font, the lock screen its HUD look and rings.
+settings({"theme": "arc-hud", "wallpaper": "default"})
+t.apply()
+cur = json.loads(read(".config/osprey/theme.json"))
+assert cur["style"]["hud"] is True and cur["style"]["displayFont"] == "Orbitron", cur["style"]
+assert cur["lockRing"].endswith("/arc-hud/lock-ring.png") and os.path.isfile(cur["lockRing"])
+assert os.path.isfile(os.path.join(ROOT, "usr/share/fonts/truetype/orbitron/Orbitron[wght].ttf"))   # its displayFont ships
+lock = read(".config/osprey/lock.conf")
+assert "$fieldRounding = 0" in lock and "path = " + cur["lockRing"] in lock
+# Windows: an accent-to-blue border that turns and no glow, the HUD cursor (set live), Rajdhani a little larger.
+lua = read(".config/osprey/theme.lua")
+assert 'activeBorder = { colors = { "rgba(35d0ffee)", "rgba(3b8cffee)" }, angle = 45 }' in lua and "hud = true" in lua, lua
+assert 'cursor = "Osprey-HUD"' in lua and "glow" not in lua and "shadow = false" in lua
+assert ["gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", "Osprey-HUD"] in calls
+assert cur["style"]["fontScale"] == 1.12 and cur["style"]["font"] == "Rajdhani"
+assert os.path.isfile(os.path.join(ROOT, "usr/share/icons/Osprey-HUD/cursors/left_ptr"))
+assert os.path.isfile(os.path.join(ROOT, "usr/share/fonts/truetype/rajdhani/Rajdhani-Medium.ttf"))
+# Turning rings: only for the theme's own pictures, with four fractions each.
+walls = cur["wallpapers"]
+assert set(cur["rings"]) == {walls[0], walls[1]} and cur["rings"][walls[0]] == [0.62, 0.5, 0.365, 0.288]
+v = t.validate({"colors": dict.fromkeys(t.COLORS, "#112233"), "rings": {"../x.png": [0, 0, 0, 0], "a.png": [2, 0, 0, 0]},
+                "style": {"fontScale": 9}}, "/x")
+assert v["rings"] == {} and v["style"]["fontScale"] == 1.5 and v["style"]["cursor"] == "Bibata-Modern-Classic"
+assert "hud = false" in t.hypr_lua(t.load("nord"))
+# Login screen: a bundled theme only, written for the greeter; off removes it.
+t.LOGIN = os.path.join(home, "login-theme.json")
+d = t.login_screen("arc-hud")
+assert json.load(open(t.LOGIN))["hud"] is True and d["wallpaper"] == walls[0] and d["lockRing"] == cur["lockRing"]
+for bad in ("../etc", "dracula"):
+    try:
+        t.login_screen(bad)
+        raise AssertionError("login screen accepted " + bad)
+    except ValueError:
+        pass
+t.login_screen("off")
+assert not os.path.exists(t.LOGIN)
+# Every variable lock.conf sets is one hyprlock.conf defines before sourcing it, and then uses.
+with open(os.path.join(ROOT, "usr/share/osprey/hypr/hyprlock.conf")) as f:
+    head, body = f.read().split("source = $HOME/.config/osprey/lock.conf")
+for name in re.findall(r"^(\$\w+) =", lock, re.M):
+    assert name + " =" in head and name in body, name
 
 # Switching back to Osprey Dark: stock VS Code look, wallpaper follows; your own picture would stay.
 calls.clear()

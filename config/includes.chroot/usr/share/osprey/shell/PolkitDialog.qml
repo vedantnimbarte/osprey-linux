@@ -38,6 +38,7 @@ PanelWindow {
         radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
+        GlassEdge {}
 
         SequentialAnimation {
             id: shake

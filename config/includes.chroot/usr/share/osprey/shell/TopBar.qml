@@ -52,6 +52,7 @@ PanelWindow {
             id: appTitle
             text: Menus.appName
             bold: true
+            tab: true
             highlighted: bar.open === "app"
             onClicked: bar.toggle("app", appTitle, Menus.appMenu())
             onEntered: bar.hoverSwitch("app", appTitle, Menus.appMenu())
@@ -74,6 +75,56 @@ PanelWindow {
     Row {
         anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
         spacing: 2
+
+        // HUD themes: live readouts of the processor, memory, battery (laptops) and network, from the
+        // system monitor in WidgetData.
+        Row {
+            visible: Theme.hud
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 14
+            rightPadding: 12
+            Repeater {
+                model: [["CPU", WidgetData.stats.cpu], ["MEM", WidgetData.stats.mem]].concat(
+                    UPower.displayDevice?.isLaptopBattery ? [["PWR", UPower.displayDevice.percentage]] : [])
+                Row {
+                    id: gauge
+                    required property var modelData
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 5
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: gauge.modelData[0]
+                        color: Theme.textDim
+                        font { family: Theme.display; pixelSize: 8; letterSpacing: 1 }
+                    }
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 1
+                        Repeater {
+                            model: 10
+                            Rectangle {
+                                required property int index
+                                width: 3; height: 10
+                                color: index < Math.round(gauge.modelData[1] * 10) ? Theme.accent : Theme.tile
+                            }
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 26
+                        text: Math.round(gauge.modelData[1] * 100) + "%"
+                        color: Theme.accent
+                        font { family: Theme.display; pixelSize: 9 }
+                    }
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "NET ↓ " + WidgetData.rate(WidgetData.stats.down)
+                color: Theme.accent
+                font { family: Theme.display; pixelSize: 9; letterSpacing: 0.5 }
+            }
+        }
 
         // The desktop this screen shows: its number in a pill.
         // Click: this screen's desktops, New Desktop, Remove This Desktop, Mission Control.
@@ -208,6 +259,7 @@ PanelWindow {
             id: clockButton
             SystemClock { id: clock; precision: SystemClock.Minutes }
             text: Qt.formatDateTime(clock.date, (Theme.menuBarDate ? "ddd d MMM  " : "") + (Theme.clock24 ? "HH:mm" : "h:mm AP"))
+            family: Theme.display
             highlighted: nc.visible
             onClicked: nc.toggle(clockButton)
         }
@@ -216,6 +268,19 @@ PanelWindow {
     Connections {
         target: Notifs
         function onToggleCenter() { if (bar.screen?.name === (Hyprland.focusedMonitor?.name ?? bar.screen?.name)) nc.toggle(clockButton) }
+    }
+
+    // HUD themes: a line of light along the bottom of the bar.
+    Rectangle {
+        visible: Theme.hud
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: 1
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: 0.5; color: Theme.edge }
+            GradientStop { position: 1; color: "transparent" }
+        }
     }
 
     ControlCenter { id: cc; bar: bar }
