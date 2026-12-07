@@ -47,6 +47,9 @@ Singleton {
         return /^[a-z]/.test(first) ? first.slice(0, 32) : (first ? "u" + first : "")
     }
     function toggleApp(id) { apps = apps.includes(id) ? apps.filter(a => a !== id) : apps.concat([id]) }
+    // A ready-made set (sets.json) is all of its apps.
+    function setOn(items) { return items.every(i => apps.includes(i)) }
+    function toggleSet(items) { apps = setOn(items) ? apps.filter(a => !items.includes(a)) : apps.concat(items.filter(i => !apps.includes(i))) }
     // The first agent picked becomes the default; removing the default passes it to the next one.
     readonly property var agentIds: ({ "claude-code": "claude", "codex": "codex", "gemini-cli": "gemini", "opencode": "opencode" })
     function toggleAgent(id, name) {

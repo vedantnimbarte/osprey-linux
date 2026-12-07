@@ -1,17 +1,24 @@
 #!/bin/bash
-# osprey-get: install software from the Osprey catalog (/usr/share/osprey/catalog.json).
+# osprey-get: install and remove software from the Osprey catalog (/usr/share/osprey/catalog.json).
 #   osprey-get install ID...        system part via pkexec (one password prompt), then the per-user part
 #   osprey-get install --no-root ID user part only (first-boot service already did the system part)
+#   osprey-get remove ID...         uninstall (keeps your files and data: databases' volumes, models…)
 #   osprey-get plan ID...           IDs to install, dependencies first (skips what's installed)
 #   osprey-get installed ID         exit 0 when installed
 #   osprey-get list [--json]        catalog with installed state
-#   osprey-get profile NAME         a ready set: web, python, ai, data (osprey-get profile lists them)
+#   osprey-get sets [--json]        ready-made sets (gaming, creative, web, python…; /usr/share/osprey/sets.json)
+#   osprey-get set NAME             install a set (`profile NAME` works too)
+#   osprey-get webapp NAME URL      make a website an app with its own window (Chromium), e.g. a web mail
 # User tools go to ~/.local (mise, uv, agents, LM Studio); progress shows as a notification.
+# Most catalog entries are data: "flatpak" (Flathub app), "apt" (Debian packages), "url" (web app), "mise"
+# (toolchain). The rest have their own steps below (and in /usr/lib/osprey/osprey-get-root).
 set -uo pipefail
 
-CATALOG=/usr/share/osprey/catalog.json
+CATALOG=${OSPREY_CATALOG:-/usr/share/osprey/catalog.json}
+SETS=${OSPREY_SETS:-/usr/share/osprey/sets.json}
 BIN="$HOME/.local/bin"
 APPS="$HOME/.local/share/osprey/apps"
+DESKTOP="$HOME/.local/share/applications"
 LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/osprey"
 LOG="$LOG_DIR/install.log"
 mkdir -p "$BIN" "$LOG_DIR"
@@ -20,37 +27,38 @@ export PATH="$BIN:$HOME/.local/share/mise/shims:$PATH"
 NO_ROOT=0
 LOCAL_MODEL=gemma3:4b
 
-field() { python3 -c 'import json,sys; print(next((i[sys.argv[2]] for i in json.load(open(sys.argv[1])) if i["id"] == sys.argv[3]), ""))' "$CATALOG" "$1" "$2"; }
-known() { [ -n "$(field id "$1")" ]; }
+# The catalog, read once: id -> name, detail, flatpak, apt packages, web app url, mise tool.
+declare -A NAME=() DETAIL=() ICON=() FP=() APT=() URL=() MISE=()
+# Split on \x1f, not tabs: read joins runs of tabs, which would shift every field after an empty one.
+while IFS=$'\x1f' read -r id name detail icon fp apt url mise; do
+	NAME[$id]=$name; DETAIL[$id]=$detail; ICON[$id]=$icon; FP[$id]=$fp; APT[$id]=$apt; URL[$id]=$url; MISE[$id]=$mise
+done < <(python3 -c '
+import json, sys
+for i in json.load(open(sys.argv[1])):
+    print("\x1f".join([i["id"], i["name"], i["detail"], i.get("icon", ""), i.get("flatpak", ""), " ".join(i.get("apt", [])), i.get("url", ""), i.get("mise", "")]))
+' "$CATALOG")
+known() { [ -n "${1:-}" ] && [ -n "${NAME[$1]+x}" ]; }
 
-# Profiles: what a kind of work needs, installed together (one password prompt).
-profile_ids() {
-	case "$1" in
-	web) echo dev-tools node docker db-postgres db-redis lazydocker ;;
-	python) echo dev-tools uv docker db-postgres ;;
-	ai) echo ollama claude-code semantic-search dictation ;;
-	data) echo uv docker db-postgres db-mongodb ;;
-	*) return 1 ;;
-	esac
-}
-PROFILES="web python ai data"
+set_ids() { python3 -c 'import json,sys; s=next((s for s in json.load(open(sys.argv[1])) if s["id"]==sys.argv[2]),None); sys.exit(1) if s is None else print(" ".join(s["items"]))' "$SETS" "$1"; }
+set_names() { python3 -c 'import json,sys; print(" ".join(s["id"] for s in json.load(open(sys.argv[1]))))' "$SETS"; }
 
 deps() {
 	case "$1" in
-	node) echo mise ;;
+	node|rust|go|java|bun) echo mise ;;
 	claude-code|codex|gemini-cli|opencode) echo node ;;
 	db-*) echo docker ;;
 	dictation) echo uv ;;
 	semantic-search) echo ollama ;;
 	nvidia-container) echo docker ;;
+	web-*) echo chromium ;;
 	esac
 }
 
 has_root_part() {
 	case "$1" in
-	steam|chromium|libreoffice|vscode|zed|spotify|dev-tools|docker|ollama|lmstudio|cuda|nvidia-container|rocm|phone|localsend|bottles|im-*|semantic-search) return 0 ;;
-	*) return 1 ;;
+	steam|dev-tools|docker|ollama|lmstudio|cuda|nvidia-container|rocm|im-*|semantic-search|tailscale) return 0 ;;
 	esac
+	[ -n "${FP[$1]:-}${APT[$1]:-}" ]
 }
 
 # Docker before the new group membership is active (until next login): run through sg.
@@ -59,14 +67,12 @@ dk() {
 	else sg docker -c "docker $(printf '%q ' "$@")"; fi
 }
 
+# A web app (catalog "url", or one you made with `osprey-get webapp`): a launcher for a Chromium app window.
+webapp_file() { echo "$DESKTOP/osprey-$1.desktop"; }
+
 installed() {
 	case "$1" in
 	steam) dpkg -s steam-installer >/dev/null 2>&1 ;;
-	chromium) command -v chromium >/dev/null ;;
-	libreoffice) dpkg -s libreoffice-writer >/dev/null 2>&1 ;;
-	vscode) flatpak info com.visualstudio.code >/dev/null 2>&1 ;;
-	zed) flatpak info dev.zed.Zed >/dev/null 2>&1 ;;
-	spotify) flatpak info com.spotify.Client >/dev/null 2>&1 ;;
 	dev-tools) dpkg -s build-essential >/dev/null 2>&1 ;;
 	mise) command -v mise >/dev/null ;;
 	node) command -v mise >/dev/null && [ -n "$(mise ls --installed node 2>/dev/null)" ] ;;
@@ -84,16 +90,36 @@ installed() {
 	cuda) command -v nvcc >/dev/null ;;
 	nvidia-container) command -v nvidia-ctk >/dev/null ;;
 	rocm) command -v rocminfo >/dev/null ;;
-	phone) command -v kdeconnect-cli >/dev/null ;;
-	localsend) flatpak info org.localsend.localsend_app >/dev/null 2>&1 ;;
-	bottles) flatpak info com.usebottles.bottles >/dev/null 2>&1 ;;
 	im-*) dpkg -s "$(osprey-input package "$1")" >/dev/null 2>&1 ;;
 	semantic-search) [ -f "$HOME/.local/share/osprey/index.db" ] && python3 -c "import numpy" 2>/dev/null ;;
-	*) return 1 ;;
+	tailscale) command -v tailscale >/dev/null ;;
+	*)	if [ -n "${URL[$1]:-}" ]; then [ -f "$(webapp_file "$1")" ]
+		elif [ -n "${MISE[$1]:-}" ]; then command -v mise >/dev/null && [ -n "$(mise ls --installed "${MISE[$1]%%@*}" 2>/dev/null)" ]
+		elif [ -n "${FP[$1]:-}" ]; then flatpak info "${FP[$1]}" >/dev/null 2>&1
+		elif [ -n "${APT[$1]:-}" ]; then local p; for p in ${APT[$1]}; do dpkg -s "$p" >/dev/null 2>&1 || return 1; done
+		else return 1; fi ;;
 	esac
 }
 
 npm_global() { mise exec node@lts -- npm install -g "$1" && mise reshim; }
+
+# The Wayland app id Chromium gives an --app window, so the Dock shows the web app's own icon for it.
+chromium_class() { python3 -c 'import sys,urllib.parse as u; p=u.urlsplit(sys.argv[1]); print("chrome-" + (p.netloc + "_" + (p.path or "/")).replace("/", "_") + "-Default")' "$1"; }
+
+write_webapp() { # id name url icon
+	mkdir -p "$DESKTOP"
+	cat > "$(webapp_file "$1")" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$2
+Comment=Web app ($3)
+Exec=chromium --ozone-platform-hint=auto --app="${3//%/%%}"
+Icon=$4
+StartupWMClass=$(chromium_class "$3")
+Categories=Network;
+X-Osprey-WebApp=$1
+EOF
+}
 
 user_part() {
 	case "$1" in
@@ -120,10 +146,10 @@ user_part() {
 		for _ in $(seq 30); do /usr/local/bin/ollama list >/dev/null 2>&1 && break; sleep 1; done
 		/usr/local/bin/ollama pull "$LOCAL_MODEL" ;;
 	lmstudio)
-		mkdir -p "$APPS" "$HOME/.local/share/applications"
+		mkdir -p "$APPS" "$DESKTOP"
 		curl -fL -o "$APPS/LM-Studio.AppImage.part" https://lmstudio.ai/download/latest/linux/x64 \
 			&& mv "$APPS/LM-Studio.AppImage.part" "$APPS/LM-Studio.AppImage" && chmod +x "$APPS/LM-Studio.AppImage" \
-			&& cat > "$HOME/.local/share/applications/lm-studio.desktop" <<EOF
+			&& cat > "$DESKTOP/lm-studio.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=LM Studio
@@ -148,8 +174,43 @@ EOF
 	phone) systemctl --user start app-org.kde.kdeconnect.daemon@autostart.service 2>/dev/null || (kdeconnectd >/dev/null 2>&1 &) ;;
 	im-*) dpkg -s "$(osprey-input package "$1")" >/dev/null 2>&1 || return 10   # staged in read-only mode
 		osprey-input on "$1" ;;
-	*) return 0 ;;
+	syncthing) dpkg -s syncthing >/dev/null 2>&1 || return 10
+		systemctl --user enable --now syncthing.service ;;
+	*)	if [ -n "${URL[$1]:-}" ]; then
+			write_webapp "$1" "${NAME[$1]}" "${URL[$1]}" "${ICON[$1]:-applications-internet}"
+		elif [ -n "${MISE[$1]:-}" ]; then mise use -g "${MISE[$1]}"
+		fi ;;
 	esac
+}
+
+# Taking an item away: the per-user part (as you); the system part runs in osprey-get-root remove.
+# Your data stays: database volumes, downloaded models, project files, app settings in ~/.var.
+user_remove() {
+	case "$1" in
+	mise) rm -f "$BIN/mise" ;;
+	node) mise uninstall --all node ;;
+	uv) rm -f "$BIN/uv" "$BIN/uvx" ;;
+	lazydocker) rm -f "$BIN/lazydocker" ;;
+	db-*) dk rm -f "osprey-${1#db-}" >/dev/null ;;
+	claude-code) mise exec node@lts -- npm uninstall -g @anthropic-ai/claude-code && mise reshim ;;
+	codex) mise exec node@lts -- npm uninstall -g @openai/codex && mise reshim ;;
+	gemini-cli) mise exec node@lts -- npm uninstall -g @google/gemini-cli && mise reshim ;;
+	opencode) mise exec node@lts -- npm uninstall -g opencode-ai && mise reshim ;;
+	lmstudio) rm -f "$APPS/LM-Studio.AppImage" "$DESKTOP/lm-studio.desktop" ;;
+	dictation) uv tool uninstall whisper-ctranslate2 ;;
+	semantic-search) systemctl --user disable --now osprey-index.timer 2>/dev/null; rm -f "$HOME/.local/share/osprey/index.db" ;;
+	im-*) osprey-input off "$1" ;;
+	syncthing) systemctl --user disable --now syncthing.service 2>/dev/null; true ;;
+	*)	if [ -n "${URL[$1]:-}" ] || [[ $1 == web-* ]]; then rm -f "$(webapp_file "$1")"
+		elif [ -n "${MISE[$1]:-}" ]; then mise use -g --remove "${MISE[$1]%%@*}" && mise uninstall --all "${MISE[$1]%%@*}"
+		fi ;;
+	esac
+}
+has_root_remove() {
+	case "$1" in
+	steam|docker|ollama|cuda|nvidia-container|rocm|im-*|tailscale) return 0 ;;
+	esac
+	[ -n "${FP[$1]:-}${APT[$1]:-}" ]
 }
 
 plan() { # id → ids to install, dependencies first
@@ -173,11 +234,11 @@ notify() { # title body [icon]
 }
 
 # What /etc/osprey/policy.json can turn off: Flathub apps, and items fetched from outside Debian and Flathub.
-from_flathub() { case "$1" in vscode|zed|spotify|localsend|bottles) return 0 ;; *) return 1 ;; esac; }
+from_flathub() { [ -n "${FP[$1]:-}" ]; }
 from_internet() {
-	case "$1" in mise|node|uv|lazydocker|claude-code|codex|gemini-cli|opencode|ollama|lmstudio|dictation|semantic-search|nvidia-container|rocm|db-*) return 0 ;;
-	*) return 1 ;;
+	case "$1" in mise|node|uv|lazydocker|claude-code|codex|gemini-cli|opencode|ollama|lmstudio|dictation|semantic-search|nvidia-container|rocm|db-*|tailscale) return 0 ;;
 	esac
+	[ -n "${MISE[$1]:-}" ]
 }
 blocked() {
 	if from_flathub "$1" && ! osprey-policy allows flathub; then echo "apps from Flathub"
@@ -186,21 +247,25 @@ blocked() {
 	else return 1; fi
 }
 
+lock() {
+	exec 9>"$LOG_DIR/osprey-get.lock"
+	flock -n 9 || { notify "Another install is running" "Try again when it finishes."; return 1; }
+}
+
 install_ids() {
 	local todo=() id name why
 	for id in "$@"; do known "$id" || { echo "osprey-get: unknown item '$id' (see osprey-get list)" >&2; return 2; }; done
 	for id in $(plan "$@"); do
 		if why=$(blocked "$id"); then
-			notify "Can't install $(field name "$id")" "The administrator of this computer has turned off $why." dialog-error
+			notify "Can't install ${NAME[$id]}" "The administrator of this computer has turned off $why." dialog-error
 			echo "osprey-get: $id: $why are turned off by /etc/osprey/policy.json" >&2
 			return 3
 		fi
 	done
 	mapfile -t todo < <(plan "$@")
 	if [ ${#todo[@]} = 0 ]; then echo "Already installed."; return 0; fi
-	name=$(field name "${!#}")
-	exec 9>"$LOG_DIR/osprey-get.lock"
-	flock -n 9 || { notify "Another install is running" "Try again when it finishes."; return 1; }
+	name=${NAME[${!#}]}
+	lock || return 1
 	notify "Installing $name…" "This runs in the background."
 	local staged=0 rc
 	for id in "${todo[@]}"; do
@@ -211,12 +276,12 @@ install_ids() {
 			rc=$?
 			# 10: read-only system; the install waits in the next system (restart, then install again to finish).
 			if [ "$rc" = 10 ]; then staged=1; continue; fi
-			[ "$rc" = 0 ] || { notify "Couldn't install $name" "$(field name "$id") failed. Details: ~/.cache/osprey/install.log" dialog-error; return 1; }
+			[ "$rc" = 0 ] || { notify "Couldn't install $name" "${NAME[$id]} failed. Details: ~/.cache/osprey/install.log" dialog-error; return 1; }
 		fi
 		user_part "$id" >>"$LOG" 2>&1
 		rc=$?
 		if [ "$rc" = 10 ]; then staged=1; continue; fi
-		[ "$rc" = 0 ] || { notify "Couldn't install $name" "$(field name "$id") failed. Details: ~/.cache/osprey/install.log" dialog-error; return 1; }
+		[ "$rc" = 0 ] || { notify "Couldn't install $name" "${NAME[$id]} failed. Details: ~/.cache/osprey/install.log" dialog-error; return 1; }
 	done
 	if [ "$staged" = 1 ]; then
 		notify "Restart to finish installing $name" "Your system is read-only, so $name was added to the next system. After restarting, install it again to finish." system-reboot
@@ -228,7 +293,62 @@ install_ids() {
 		if getent group docker | cut -d: -f4 | tr , '\n' | grep -qx "$USER"; then extra=" Log out and back in to use docker without sudo."
 		else extra=" Using docker needs the docker group, which only an administrator can give your account."; fi ;;
 	esac
-	notify "$name is ready" "$(field detail "${!#}").$extra" emblem-ok-symbolic
+	notify "$name is ready" "${DETAIL[${!#}]}.$extra" emblem-ok-symbolic
+}
+
+# Installed items that need ID (so it can't go while they're there), e.g. node while a coding agent uses it.
+needed_by() {
+	local other
+	for other in "${!NAME[@]}"; do
+		[[ " $(deps "$other") " == *" $1 "* ]] && installed "$other" && echo "${NAME[$other]}"
+	done
+}
+
+remove_ids() {
+	local id users rc
+	for id in "$@"; do
+		known "$id" || [[ $id == web-* && -f $(webapp_file "$id") ]] || { echo "osprey-get: unknown item '$id' (see osprey-get list)" >&2; return 2; }
+	done
+	lock || return 1
+	for id in "$@"; do
+		local name=${NAME[$id]:-$id}
+		users=$(needed_by "$id" | paste -sd, - | sed 's/,/, /g')
+		if [ -n "$users" ]; then
+			notify "Can't remove $name" "$users still use it. Remove them first." dialog-error
+			echo "osprey-get: $id is needed by: $users" >&2
+			return 4
+		fi
+		echo "=== $(date '+%F %T') remove $id" >>"$LOG"
+		user_remove "$id" >>"$LOG" 2>&1
+		if known "$id" && has_root_remove "$id"; then
+			if [ "$(id -u)" = 0 ]; then /usr/lib/osprey/osprey-get-root remove "$id" >>"$LOG" 2>&1
+			else pkexec /usr/lib/osprey/osprey-get-root remove "$id" >>"$LOG" 2>&1; fi
+			rc=$?
+			if [ "$rc" = 10 ]; then
+				notify "Restart to finish removing $name" "Your system is read-only: $name goes away in the next system." system-reboot
+				continue
+			fi
+			[ "$rc" = 0 ] || { notify "Couldn't remove $name" "Details: ~/.cache/osprey/install.log" dialog-error; return 1; }
+		fi
+		notify "$name was removed" "Your files and settings are kept." user-trash-symbolic
+	done
+}
+
+# osprey-get webapp NAME URL: a web app of your own (removed like the others: osprey-get remove web-NAME).
+make_webapp() {
+	local name=$1 url=$2 id
+	# No quotes, spaces, $, backslashes or backticks: the address goes into a launcher's Exec line.
+	local re='^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~:/?#@!&()*+,;=%-]*)?$'
+	[[ $url =~ $re ]] || { echo "osprey-get: give a web address like https://example.com" >&2; return 2; }
+	name=$(printf '%s' "$name" | tr -d '\000-\037' | cut -c1-60)
+	[ -n "$name" ] || { echo "osprey-get: give the web app a name" >&2; return 2; }
+	id="web-$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//')"
+	[ "$id" != web- ] || id="web-app"
+	known chromium || return 2
+	installed chromium || install_ids chromium || return 1
+	write_webapp "$id" "$name" "$url" applications-internet
+	notify "$name is ready" "Find it in Apps and Search. It opens in its own window." emblem-ok-symbolic
+	echo "$id"
 }
 
 case "${1:-}" in
@@ -237,27 +357,47 @@ install)
 	[ "${1:-}" = --no-root ] && { NO_ROOT=1; shift; }
 	[ $# -gt 0 ] || { echo "usage: osprey-get install [--no-root] ID..." >&2; exit 2; }
 	install_ids "$@" ;;
+remove)
+	shift
+	[ $# -gt 0 ] || { echo "usage: osprey-get remove ID..." >&2; exit 2; }
+	remove_ids "$@" ;;
 plan) shift; plan "$@" ;;
-profile)
-	if [ -z "${2:-}" ]; then
-		for p in $PROFILES; do printf '%-8s %s\n' "$p" "$(profile_ids "$p")"; done
-		exit 0
-	fi
-	ids=$(profile_ids "$2") || { echo "osprey-get: unknown profile '$2' (one of: $PROFILES)" >&2; exit 2; }
+set|profile)
+	ids=$(set_ids "${2:-}") || { echo "osprey-get: unknown set '${2:-}' (one of: $(set_names))" >&2; exit 2; }
 	# shellcheck disable=SC2086 # a list of ids
 	install_ids $ids ;;
+sets)
+	python3 -c '
+import json, sys
+names = {i["id"]: i["name"] for i in json.load(open(sys.argv[1]))}
+sets = json.load(open(sys.argv[2]))
+for s in sets: s["names"] = [names.get(i, i) for i in s["items"]]
+if "--json" in sys.argv: print(json.dumps(sets))
+else:
+    for s in sets: print(f"{s["id"]:<10} {s["name"]}: {", ".join(s["names"])}")
+' "$CATALOG" "$SETS" "${2:-}" ;;
+webapp) [ $# = 3 ] || { echo "usage: osprey-get webapp NAME URL" >&2; exit 2; }; make_webapp "$2" "$3" ;;
 installed) installed "${2:-}" ;;
 list)
-	python3 -c 'import json,sys; [print(i["id"]) for i in json.load(open(sys.argv[1]))]' "$CATALOG" | while read -r id; do
+	for id in "${!NAME[@]}"; do
 		if installed "$id"; then echo "$id 1"; else echo "$id 0"; fi
 	done | python3 -c '
-import json, sys
+import glob, json, os, sys
 state = dict(line.split() for line in sys.stdin)
 items = json.load(open(sys.argv[1]))
 for i in items: i["installed"] = state.get(i["id"]) == "1"
+# Web apps you made (osprey-get webapp): listed with the others, so they can be removed the same way.
+known = {i["id"] for i in items}
+for path in sorted(glob.glob(os.path.expanduser("~/.local/share/applications/osprey-web-*.desktop"))):
+    entry = dict(l.split("=", 1) for l in open(path).read().splitlines() if "=" in l)
+    wid = entry.get("X-Osprey-WebApp", "")
+    if wid.startswith("web-") and wid not in known:
+        url = entry.get("Comment", "").removeprefix("Web app (").removesuffix(")")
+        items.append({"id": wid, "name": entry.get("Name", wid), "detail": url, "icon": entry.get("Icon", "applications-internet"),
+                      "category": "Web Apps", "installed": True, "custom": True})
 if "--json" in sys.argv: print(json.dumps(items))
 else:
     for i in items: print(f"{"✓" if i["installed"] else " "} {i["id"]:<18} {i["name"]} — {i["detail"]}")
 ' "$CATALOG" "${2:-}" ;;
-*) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+*) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -6,6 +6,7 @@
 #   osprey-atomic status [--json]          mode, and whether an update is waiting for a restart
 #   osprey-atomic update                   prepare a full upgrade                       (root)
 #   osprey-atomic install PKG...           prepare package installs                     (root)
+#   osprey-atomic remove PKG...            prepare package removals                     (root)
 #   osprey-atomic release-upgrade FROM TO  prepare the next Debian release (osprey-release-upgrade) (root)
 #   osprey-atomic rollback                 go back to @prev at the next restart         (root)
 #   osprey-atomic enable [--readonly|--writable] | disable    turn atomic mode on/off   (root)
@@ -188,6 +189,7 @@ release-upgrade)
 	need_root "$@"; [ $# = 3 ] || { echo "usage: osprey-atomic release-upgrade FROM TO" >&2; exit 2; }
 	BEFORE=(/usr/bin/osprey-release-upgrade --switch-sources "$NEXT" "$2" "$3"); prepare full-upgrade ;;
 install) need_root "$@"; shift; [ $# -gt 0 ] || { echo "usage: osprey-atomic install PKG..." >&2; exit 2; }; prepare install "$@" ;;
+remove) need_root "$@"; shift; [ $# -gt 0 ] || { echo "usage: osprey-atomic remove PKG..." >&2; exit 2; }; prepare remove "$@" ;;
 rollback)
 	need_root "$@"; mount_top
 	[ -d "$TOP/@prev" ] || { echo "There is no previous system." >&2; exit 1; }
@@ -213,6 +215,6 @@ cleanup)
 	case "${2:-}" in "") keep=1 ;; --keep) keep=${3:-} ;; *) keep="" ;; esac
 	[[ $keep =~ ^[0-9]+$ ]] || { echo "usage: osprey-atomic cleanup [--keep N]" >&2; exit 2; }
 	cleanup "$keep" ;;
--h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
+-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
 *) echo "unknown command: $1 (see osprey-atomic --help)" >&2; exit 2 ;;
 esac

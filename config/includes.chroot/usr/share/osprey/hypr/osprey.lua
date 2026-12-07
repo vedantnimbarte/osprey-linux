@@ -597,6 +597,7 @@ local ACTIONS = {
 	spotlight = sh(IPC .. "spotlight toggle"),
 	files = sh(FILES),
 	emoji = sh(IPC .. "spotlight emoji"),
+	install = sh(IPC .. "spotlight install"),
 	clipboard = sh(IPC .. "spotlight clipboard"),
 	colorpick = sh("osprey-colorpick"),
 	themes = sh(IPC .. "spotlight search theme"),
@@ -771,7 +772,10 @@ hl.on("hyprland.start", function()
 	-- Theme colours for GTK, kitty, editors (and the shell/Hyprland files above), before apps start.
 	hl.exec_cmd("osprey-theme apply")
 	-- nice -5 (allowed by /etc/security/limits.d/90-osprey.conf): the shell stays smooth under load.
-	hl.exec_cmd("nice -n -5 qs -p " .. SHARE .. "/shell")
+	-- The shell notices new apps only in folders that exist when it starts: make the ones apps get installed
+	-- into (web apps, LM Studio, Flathub per user; the system one comes from /etc/tmpfiles.d/osprey-apps.conf).
+	hl.exec_cmd([[sh -c 'mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/flatpak/exports/share/applications"; ]]
+		.. "exec nice -n -5 qs -p " .. SHARE .. "/shell'")
 	hl.exec_cmd("hypridle -c " .. SHARE .. "/hypr/hypridle.conf")
 	if typing then hl.exec_cmd("osprey-input apply") end
 	-- Accessibility › On-screen keyboard: ready, hidden until the keyboard button in the menu bar.

@@ -1,7 +1,7 @@
 //@ pragma UseQApplication
 //@ pragma IconTheme Papirus-Dark
 //@ pragma AppId osprey-store
-// Osprey App Store: the Osprey catalog (osprey-get: apps, developer tools, AI, GPU) and Flathub.
+// Osprey App Store: ready-made sets, the Osprey catalog by category (osprey-get) and Flathub.
 // Started by `osprey-store [SEARCH]`; quits when its window closes.
 import QtQuick
 import QtQuick.Layouts
@@ -13,7 +13,15 @@ ShellRoot {
     id: root
 
     readonly property var sections: [
+        { id: "sets", title: I18n.tr("Sets"), icon: "view-app-grid-symbolic", color: "#ff375f" },
+        { sep: true },
         { id: "Apps", title: I18n.tr("Apps"), icon: "applications-other-symbolic", color: "#0a84ff" },
+        { id: "Editors & Terminals", title: I18n.tr("Code & Terminal"), icon: "utilities-terminal-symbolic", color: "#5e5ce6" },
+        { id: "Gaming", title: I18n.tr("Games"), icon: "input-gaming-symbolic", color: "#ff453a" },
+        { id: "Media & Creative", title: I18n.tr("Creative"), icon: "applications-graphics-symbolic", color: "#ff9f0a" },
+        { id: "Productivity & Chat", title: I18n.tr("Work & Chat"), icon: "mail-unread-symbolic", color: "#32d74b" },
+        { id: "Web Apps", title: I18n.tr("Web Apps"), icon: "web-browser-symbolic", color: "#64d2ff" },
+        { id: "Services", title: I18n.tr("Services"), icon: "network-server-symbolic", color: "#8e8e93" },
         { id: "Development", title: I18n.tr("Develop"), icon: "applications-engineering-symbolic", color: "#30b0c7" },
         { id: "AI", title: I18n.tr("AI"), icon: "starred-symbolic", color: "#bf5af2" },
         { id: "GPU", title: I18n.tr("GPU"), icon: "video-display-symbolic", color: "#30d158" },
@@ -23,12 +31,18 @@ ShellRoot {
         { id: "installed", title: I18n.tr("Installed"), icon: "emblem-ok-symbolic", color: "#8e8e93" },
         { id: "updates", title: I18n.tr("Updates"), icon: "software-update-available-symbolic", color: "#ff375f" },
     ].filter(s => s.id !== "flathub" || Theme.allows("flathub"))   // the administrator can turn Flathub off
-    property string section: Quickshell.env("OSPREY_STORE_SEARCH") && Theme.allows("flathub") ? "flathub" : "Apps"
+    property string section: Quickshell.env("OSPREY_STORE_SEARCH") && Theme.allows("flathub") ? "flathub" : "sets"
     property string search: Quickshell.env("OSPREY_STORE_SEARCH") || ""
 
     // Osprey catalog with installed state (osprey-get list --json), refreshed while installs run.
     property var catalog: []
-    property var busy: ({})          // id -> true while installing
+    property var busy: ({})          // id -> "install" or "remove" while that runs
+    property var sets: []            // osprey-get sets --json: [{id, name, icon, items, names}]
+    Process {
+        running: true
+        command: ["osprey-get", "sets", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { root.sets = JSON.parse(text) } catch (e) { root.sets = [] } } }
+    }
     Process {
         id: listProc
         running: true
@@ -37,16 +51,38 @@ ShellRoot {
             onStreamFinished: {
                 try { root.catalog = JSON.parse(text) } catch (e) { return }
                 const b = Object.assign({}, root.busy)
-                for (const i of root.catalog) if (i.installed) delete b[i.id]
+                for (const i of root.catalog) if ((b[i.id] === "install") === i.installed) delete b[i.id]
                 root.busy = b
             }
         }
     }
     Timer { interval: 4000; repeat: true; running: Object.keys(root.busy).length > 0; onTriggered: listProc.running = true }
-    function install(id) {
-        const b = Object.assign({}, busy); b[id] = true; busy = b
-        Quickshell.execDetached(["osprey-get", "install", id])
+    function mark(ids, what) {
+        const b = Object.assign({}, busy)
+        for (const id of ids) b[id] = what
+        busy = b
     }
+    function unmark(ids) {
+        const b = Object.assign({}, busy)
+        for (const id of ids) delete b[id]
+        busy = b
+    }
+    // Each install or removal runs on its own; when it ends the list is read again, and if it failed
+    // (refused, cancelled password, no network) its items stop showing "Installing…" / "Removing…".
+    Component {
+        id: runner
+        Process {
+            property var ids: []
+            onExited: code => { if (code !== 0) root.unmark(ids); listProc.running = true; destroy() }
+        }
+    }
+    function run(args, ids, what) {
+        mark(ids, what)
+        runner.createObject(root, { command: ["osprey-get"].concat(args), ids: ids, running: true })
+    }
+    function install(id) { run(["install", id], [id], "install") }
+    function remove(id) { run(["remove", id], [id], "remove") }
+    function installSet(s) { run(["set", s.id], s.items.filter(id => !catalog.find(i => i.id === id)?.installed), "install") }
 
     IpcHandler {
         target: "store"
@@ -121,14 +157,27 @@ ShellRoot {
             Loader {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                sourceComponent: root.section === "updates" ? updatesView : root.section === "flathub" || root.section === "installed" ? flathub : catalogView
+                sourceComponent: root.section === "updates" ? updatesView : root.section === "flathub" || root.section === "installed" ? flathub
+                               : root.section === "sets" ? setsView : catalogView
             }
         }
     }
 
     Component {
         id: catalogView
-        CatalogView { items: root.catalog.filter(i => i.category === root.section); busy: root.busy; onInstall: id => root.install(id); title: root.sections.find(s => s.id === root.section)?.title ?? "" }
+        CatalogView {
+            section: root.section
+            items: root.catalog.filter(i => i.category === root.section)
+            busy: root.busy
+            onInstall: id => root.install(id)
+            onRemove: id => root.remove(id)
+            onRefresh: listProc.running = true
+            title: root.sections.find(s => s.id === root.section)?.title ?? ""
+        }
+    }
+    Component {
+        id: setsView
+        SetsView { sets: root.sets; catalog: root.catalog; busy: root.busy; onInstall: s => root.installSet(s) }
     }
     Component {
         id: flathub

@@ -1,0 +1,14 @@
+[
+  {"id": "gaming", "name": "Gaming", "icon": "applications-games", "items": ["steam", "heroic", "lutris", "protonup"]},
+  {"id": "creative", "name": "Creative", "icon": "applications-graphics", "items": ["gimp", "inkscape", "kdenlive", "obs", "audacity"]},
+  {"id": "office", "name": "Office", "icon": "x-office-document", "items": ["libreoffice", "thunderbird", "obsidian"]},
+  {"id": "chat", "name": "Chat", "icon": "internet-chat", "items": ["discord", "signal", "telegram", "zoom"]},
+  {"id": "web", "kind": "develop", "name": "Web development", "icon": "applications-development", "items": ["dev-tools", "node", "docker", "db-postgres", "db-redis", "lazydocker"]},
+  {"id": "python", "kind": "develop", "name": "Python", "icon": "python", "items": ["dev-tools", "uv", "docker", "db-postgres"]},
+  {"id": "data", "kind": "develop", "name": "Data", "icon": "x-office-spreadsheet", "items": ["uv", "docker", "db-postgres", "db-mongodb"]},
+  {"id": "ai", "kind": "develop", "name": "Local AI", "icon": "starred", "items": ["ollama", "claude-code", "semantic-search", "dictation"]},
+  {"id": "rust", "kind": "develop", "name": "Rust", "icon": "rust", "items": ["dev-tools", "rust"]},
+  {"id": "go", "kind": "develop", "name": "Go", "icon": "go", "items": ["dev-tools", "go"]},
+  {"id": "java", "kind": "develop", "name": "Java", "icon": "java", "items": ["java", "intellij"]},
+  {"id": "terminal", "kind": "develop", "name": "Terminal tools", "icon": "utilities-terminal", "items": ["neovim", "tmux", "cli-tools", "lazygit"]}
+]
