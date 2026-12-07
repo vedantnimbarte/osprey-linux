@@ -19,22 +19,32 @@ Singleton {
     readonly property color text: c.foreground
     // Accessibility › Increase contrast and Text size apply to Osprey's apps too.
     readonly property bool contrast: prefs.increaseContrast
-    readonly property real textScale: prefs.textScale > 0 ? prefs.textScale : 1
+    // HUD themes (style "hud", Arc HUD) dress the apps like the shell: square outlined controls, capital
+    // headings, icons in the accent. Increase contrast turns it off. A font that runs small scales up (fontScale).
+    readonly property bool hud: look.style.hud === true && !contrast
+    readonly property real spread: hud ? 1.2 : 0          // letter spacing for capital labels
+    readonly property string display: look.style.displayFont ?? font
+    readonly property real textScale: (prefs.textScale > 0 ? prefs.textScale : 1) * (look.style.fontScale ?? 1)
     function t(px) { return Math.round(px * textScale) }
     readonly property color textDim: a(c.foreground, contrast ? 0.85 : 0.55)
     readonly property color accent: c.accent
     // Text/icons on an accent fill: white on deep accents, the theme's background on pastel ones.
     readonly property color onAccent: lum(c.accent) > 0.55 ? c.background : "white"
+    // A chosen item (sidebar page, selected row, on toggle): a solid accent fill, or in HUD themes an accent
+    // wash with an accent outline (selectedEdge); its text stays light (selectedText), which reads better than accent.
+    readonly property color selected: hud ? a(c.accent, 0.2) : c.accent
+    readonly property color selectedEdge: hud ? c.accent : "transparent"
+    readonly property color selectedText: hud ? c.foreground : onAccent
     function lum(color) { const q = Qt.lighter(color, 1.0); return 0.299 * q.r + 0.587 * q.g + 0.114 * q.b }
     readonly property color red: c.red
     readonly property color green: c.green
     readonly property color window: c.background
-    readonly property color sidebar: a(c.surface, contrast ? 1 : 0.86)
-    readonly property color group: dark ? a(c.foreground, 0.05) : Qt.lighter(c.surface, 1.03)
-    readonly property color field: dark ? a(c.foreground, 0.08) : Qt.lighter(c.surface, 1.03)
-    readonly property color track: a(c.foreground, dark ? 0.16 : 0.12)
-    readonly property color hover: a(c.foreground, dark ? 0.08 : 0.06)
-    readonly property color stroke: a(c.foreground, contrast ? 0.45 : 0.10)
+    readonly property color sidebar: hud ? a(c.background, 0.92) : a(c.surface, contrast ? 1 : 0.86)
+    readonly property color group: hud ? a(c.accent, 0.04) : dark ? a(c.foreground, 0.05) : Qt.lighter(c.surface, 1.03)
+    readonly property color field: hud ? a(c.background, 0.8) : dark ? a(c.foreground, 0.08) : Qt.lighter(c.surface, 1.03)
+    readonly property color track: hud ? a(c.accent, 0.15) : a(c.foreground, dark ? 0.16 : 0.12)
+    readonly property color hover: hud ? a(c.accent, 0.12) : a(c.foreground, dark ? 0.08 : 0.06)
+    readonly property color stroke: hud ? a(c.accent, 0.4) : a(c.foreground, contrast ? 0.45 : 0.10)
 
     readonly property string font: look.style.font ?? "Inter"
     function r(n) { return Math.round(n * (look.style.radius ?? 12) / 12) }
@@ -125,6 +135,7 @@ Singleton {
             property string dockPosition: "bottom"
             // Accessibility
             property bool reduceMotion: false
+            property bool uiSounds: false     // Sound › Interface sounds (HUD themes)
             property real textScale: 1
             property bool increaseContrast: false
             property bool osk: false

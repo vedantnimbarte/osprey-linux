@@ -20,6 +20,7 @@ ShellRoot {
             Dock { screen: perScreen.modelData }
             HotCorners { screen: perScreen.modelData }
             Widgets { screen: perScreen.modelData }
+            Intro { screen: perScreen.modelData }
         }
     }
 

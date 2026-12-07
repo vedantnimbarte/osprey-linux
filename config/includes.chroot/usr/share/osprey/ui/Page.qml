@@ -21,8 +21,8 @@ ScrollView {
             Layout.fillWidth: true
             Layout.bottomMargin: 4
             text: p.title
-            color: Theme.text
-            font { family: Theme.font; pixelSize: Theme.t(20); weight: Font.Bold }
+            color: Theme.hud ? Theme.accent : Theme.text
+            font { family: Theme.display; pixelSize: Theme.t(Theme.hud ? 17 : 20); weight: Font.Bold; capitalization: Theme.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: Theme.spread }
         }
     }
 }

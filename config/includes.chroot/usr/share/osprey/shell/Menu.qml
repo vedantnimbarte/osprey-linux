@@ -34,6 +34,7 @@ PanelWindow {
         source = src
         const p = src.mapToItem(null, 0, 0)
         srcX = p.x; srcY = p.y; srcH = src.height; srcW = src.width
+        if (!visible) Theme.sound("open")       // not again when you slide along the menu bar
         visible = true
     }
     function close() { visible = false }
@@ -99,6 +100,7 @@ PanelWindow {
         radius: Theme.r(10)
         color: Theme.panel
         border.color: Theme.stroke
+        transform: HudReveal { open: menu.visible }
         GlassEdge {}
         Keys.onEscapePressed: menu.visible = false
 
@@ -127,6 +129,7 @@ PanelWindow {
         radius: Theme.r(10)
         color: Theme.panel
         border.color: Theme.stroke
+        transform: HudReveal { open: subBox.visible }
         GlassEdge {}
         MouseArea { anchors.fill: parent }
         Column {

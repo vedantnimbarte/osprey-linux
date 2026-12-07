@@ -50,7 +50,10 @@ Singleton {
         }
         return known[id] ?? learned[id]
     }
-    function playSound() { Quickshell.execDetached(["pw-play", "/usr/share/sounds/freedesktop/stereo/message.oga"]) }
+    function playSound() {
+        if (Theme.sounds) Theme.sound("notify")       // HUD interface sounds
+        else Quickshell.execDetached(["pw-play", "/usr/share/sounds/freedesktop/stereo/message.oga"])
+    }
 
     property var banners: []
     readonly property var history: server.trackedNotifications.values

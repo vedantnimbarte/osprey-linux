@@ -7,6 +7,7 @@
 #   settings-root user-admin NAME on|off
 #   settings-root user-delete NAME keep|erase              keep or erase the home folder
 #   settings-root autologin NAME|off         greetd automatic login
+#   settings-root login-theme THEME|off      the login screen's look: a theme that comes with Osprey (osprey-theme)
 #   settings-root fw-status                  ufw state, rules and app profiles (no password: 50-osprey-settings.rules)
 #   settings-root fw-enable on|off
 #   settings-root fw-block-all on|off        deny every new incoming connection, allowed ones too
@@ -464,6 +465,9 @@ autologin)
 		if is_admin "$2" && [ "$2" != "$caller" ]; then die "Automatic login can't be used for another administrator."; fi
 	fi
 	set_autologin "$2" ;;
+login-theme)
+	[[ ${2:-} =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] || die "login-theme THEME|off"
+	/usr/bin/osprey-theme login-screen "$2" ;;
 fw-status)
 	command -v ufw >/dev/null || { echo "missing"; exit 0; }
 	ufw status verbose
@@ -521,5 +525,5 @@ slow-keys)
 	keys_set "$sticky" "${2/off/0}" ;;
 verified-boot)
 	case "${2:-}" in on) vb_on ;; off) vb_off ;; menu) vb_menu ;; status) vb_status ;; *) die "verified-boot on|off|menu|status" ;; esac ;;
-*) sed -n '2,23s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '2,25s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

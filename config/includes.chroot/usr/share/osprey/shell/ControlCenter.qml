@@ -299,13 +299,15 @@ Popover {
                     visible: modelData[1] !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile
                     Layout.fillWidth: true
                     implicitHeight: 26
+                    readonly property bool chosen: PowerProfiles.profile === modelData[1]
                     radius: Theme.r(8)
-                    color: PowerProfiles.profile === modelData[1] ? Theme.accent : Theme.tile
+                    color: chosen ? Theme.selected : Theme.tile
+                    border.color: chosen ? Theme.selectedEdge : "transparent"
                     Text {
                         anchors.centerIn: parent
                         text: modelData[0]
-                        color: Theme.text
-                        font { family: Theme.font; pixelSize: Theme.t(11) }
+                        color: parent.chosen && Theme.hud ? Theme.selectedText : Theme.text
+                        font { family: Theme.font; pixelSize: Theme.t(11); capitalization: Theme.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: Theme.spread }
                     }
                     MouseArea { anchors.fill: parent; onClicked: PowerProfiles.profile = modelData[1] }
                 }

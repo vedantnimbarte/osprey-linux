@@ -49,9 +49,12 @@ Item {
         visible: tile.running
         x: tile.edge === "left" ? -6 : tile.edge === "right" ? tile.width + 2 : (tile.width - width) / 2
         y: tile.vertical ? (tile.height - height) / 2 : tile.height + 2
-        width: 4; height: 4; radius: 2
-        color: Theme.text
-        opacity: 0.8
+        // A dot, or in HUD themes a short accent line.
+        width: Theme.hud && !tile.vertical ? tile.size * 0.5 : 4
+        height: Theme.hud && tile.vertical ? tile.size * 0.5 : Theme.hud ? 2 : 4
+        radius: Theme.hud ? 0 : 2
+        color: Theme.hud ? Theme.accent : Theme.text
+        opacity: Theme.hud ? 1 : 0.8
     }
 
     Rectangle {
@@ -70,7 +73,7 @@ Item {
             elide: Text.ElideRight
             text: tile.label
             color: Theme.text
-            font { family: Theme.font; pixelSize: Theme.t(12) }
+            font { family: Theme.font; pixelSize: Theme.t(12); capitalization: Theme.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: Theme.spread }
         }
     }
 

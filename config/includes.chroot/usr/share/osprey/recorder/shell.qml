@@ -118,8 +118,8 @@ ShellRoot {
                         spacing: 8
                         Rectangle {        // play / stop
                             implicitWidth: 30; implicitHeight: 30; radius: 15
-                            color: row.on ? Theme.accent : Theme.track
-                            Icon { anchors.centerIn: parent; name: row.on ? "media-playback-stop-symbolic" : "media-playback-start-symbolic"; implicitSize: 14; color: row.on ? Theme.onAccent : Theme.text }
+                            color: row.on ? Theme.selected : Theme.track
+                            Icon { anchors.centerIn: parent; name: row.on ? "media-playback-stop-symbolic" : "media-playback-start-symbolic"; implicitSize: 14; color: row.on ? Theme.selectedText : Theme.text }
                             MouseArea { anchors.fill: parent; onClicked: root.play(row.modelData.file) }
                         }
                         Column {

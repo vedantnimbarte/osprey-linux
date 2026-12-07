@@ -152,7 +152,7 @@ Singleton {
             }
         }
     }
-    Poll { interval: 2000; proc: statsProc; when: wd.on("monitor") }
+    Poll { interval: 2000; proc: statsProc; when: wd.on("monitor") || Theme.hud }     // HUD: the menu bar's readouts
 
     // ------------------------------------------------------------ Notes: the three latest in ~/Notes
     property var notes: []         // [{ file, text }]

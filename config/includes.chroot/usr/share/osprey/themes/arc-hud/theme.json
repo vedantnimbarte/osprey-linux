@@ -1,0 +1,57 @@
+{
+  "name": "Arc HUD",
+  "dark": true,
+  "colors": {
+    "background": "#060b10",
+    "surface": "#0b1720",
+    "foreground": "#d8f6ff",
+    "muted": "#5d8a9c",
+    "accent": "#35d0ff",
+    "red": "#ff4d5e",
+    "green": "#3dffa8",
+    "yellow": "#ffd24a",
+    "orange": "#ff9b3d",
+    "blue": "#3b8cff",
+    "magenta": "#c77dff",
+    "cyan": "#5ef2ff"
+  },
+  "terminal": [
+    "#0b1720",
+    "#ff4d5e",
+    "#3dffa8",
+    "#ffd24a",
+    "#3b8cff",
+    "#c77dff",
+    "#35d0ff",
+    "#d8f6ff",
+    "#5d8a9c",
+    "#ff7a86",
+    "#7dffc4",
+    "#ffe17f",
+    "#6eaaff",
+    "#dba6ff",
+    "#8ae8ff",
+    "#ffffff"
+  ],
+  "style": {
+    "radius": 2,
+    "gapsIn": 4,
+    "gapsOut": 10,
+    "border": 1,
+    "glass": true,
+    "shadow": false,
+    "font": "Rajdhani",
+    "fontScale": 1.12,
+    "displayFont": "Orbitron",
+    "monoFont": "JetBrains Mono",
+    "activeBorder": "#35d0ffcc",
+    "inactiveBorder": "#35d0ff33",
+    "icons": "Papirus-Dark",
+    "cursor": "Osprey-HUD",
+    "hud": true
+  },
+  "rings": {
+    "wallpapers/1.png": [0.62, 0.5, 0.365, 0.288],
+    "wallpapers/2.png": [0.5, 0.419, 0.205, 0.137]
+  }
+}

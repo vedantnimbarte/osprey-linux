@@ -7,6 +7,11 @@ theme's colours (`assets/grade-wallpaper.py`).
 
 The Osprey Dark and Osprey Light wallpapers (`/usr/share/osprey/wallpapers`) are drawn for Osprey (`assets/*.svg`).
 
+The Arc HUD wallpapers and lock-screen rings (`arc-hud/`) are drawn for Osprey by `assets/hud-assets.py`, which also
+makes the interface sounds (`/usr/share/osprey/sounds`). Same licence as Osprey. Its fonts, Orbitron by The
+Orbitron Project Authors and Rajdhani by the Indian Type Foundry, are under the SIL Open Font License 1.1
+(`/usr/share/fonts/truetype/orbitron/OFL.txt`, `/usr/share/fonts/truetype/rajdhani/OFL.txt`).
+
 ## Tokyo Night (`tokyo-night/wallpapers/`)
 
 - `1.jpg`: [Roppongi at night seen from Shibuya Stream](https://commons.wikimedia.org/wiki/File:Roppongi_at_night_seen_from_Shibuya_Stream.jpg) by Syced. CC0.

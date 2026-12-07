@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import QtQuick.Controls.Basic
 import Quickshell
 import Quickshell.Widgets
@@ -640,9 +641,9 @@ FloatingWindow {
                     visible: !win.inTrash
                     Layout.preferredWidth: open ? 200 : 32
                     implicitHeight: 30
-                    radius: 15
+                    radius: Theme.hud ? 0 : 15
                     color: open ? Theme.field : Theme.a(Theme.text, Theme.dark ? 0.07 : 0.05)
-                    border.color: searchInput.activeFocus ? Theme.accent : Theme.a(Theme.text, 0.06)
+                    border.color: searchInput.activeFocus ? Theme.accent : Theme.hud ? Theme.stroke : Theme.a(Theme.text, 0.06)
                     Behavior on Layout.preferredWidth { NumberAnimation { duration: Theme.prefs.reduceMotion ? 0 : 160; easing.type: Easing.OutCubic } }
                     Icon { x: 9; anchors.verticalCenter: parent.verticalCenter; implicitSize: 14; name: "edit-find-symbolic"; color: searchBox.open ? Theme.textDim : Theme.text }
                     MouseArea { anchors.fill: parent; visible: !searchBox.open; onClicked: searchInput.forceActiveFocus() }
@@ -888,13 +889,14 @@ FloatingWindow {
                             width: Math.min(tile.width - 8, name.contentWidth + 10)
                             height: name.contentHeight + 2
                             radius: Theme.r(4)
-                            color: tile.on ? Theme.accent : "transparent"
+                            color: tile.on ? Theme.selected : "transparent"
+                            border.color: tile.on ? Theme.selectedEdge : "transparent"
                             Text {
                                 id: name
                                 anchors.centerIn: parent
                                 width: tile.width - 16
                                 text: tile.modelData.name
-                                color: tile.on ? Theme.onAccent : Theme.text
+                                color: tile.on ? Theme.selectedText : Theme.text
                                 horizontalAlignment: Text.AlignHCenter
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                                 maximumLineCount: 2
@@ -942,7 +944,8 @@ FloatingWindow {
                         Rectangle {
                             anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
                             radius: Theme.r(6)
-                            color: rowDrop.containsDrag ? Theme.a(Theme.accent, 0.25) : rowItem.on ? Theme.accent : "transparent"
+                            color: rowDrop.containsDrag ? Theme.a(Theme.accent, 0.25) : rowItem.on ? Theme.selected : "transparent"
+                            border.color: rowItem.on ? Theme.selectedEdge : "transparent"
                         }
                         RowLayout {
                             anchors { fill: parent; leftMargin: 18; rightMargin: 18 }
@@ -956,7 +959,7 @@ FloatingWindow {
                                     visible: win.renaming !== rowItem.modelData.path
                                     anchors { left: parent.left; leftMargin: 26; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                                     text: rowItem.modelData.name
-                                    color: rowItem.on ? Theme.onAccent : Theme.text
+                                    color: rowItem.on ? Theme.selectedText : Theme.text
                                     elide: Text.ElideMiddle
                                     font { family: Theme.font; pixelSize: Theme.t(13); italic: rowItem.modelData.link }
                                 }
@@ -975,7 +978,7 @@ FloatingWindow {
                                     Layout.preferredWidth: modelData[0]
                                     leftPadding: 8
                                     text: modelData[1]
-                                    color: rowItem.on ? Theme.onAccent : Theme.textDim
+                                    color: rowItem.on ? Theme.selectedText : Theme.textDim
                                     elide: Text.ElideRight
                                     font { family: Theme.font; pixelSize: Theme.t(12) }
                                 }
@@ -1557,9 +1560,9 @@ FloatingWindow {
         default property alias buttons: capRow.data
         implicitWidth: capRow.implicitWidth + 4
         implicitHeight: 30
-        radius: 15
+        radius: Theme.hud ? 0 : 15             // HUD themes: square, accent outline
         color: Theme.a(Theme.text, Theme.dark ? 0.07 : 0.05)
-        border.color: Theme.a(Theme.text, 0.06)
+        border.color: Theme.hud ? Theme.stroke : Theme.a(Theme.text, 0.06)
         Row { id: capRow; anchors.centerIn: parent; spacing: 0 }
     }
 
@@ -1598,14 +1601,15 @@ FloatingWindow {
         Rectangle {
             anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
             radius: Theme.r(5)
-            color: !cr.on ? "transparent" : cr.active ? Theme.accent : Theme.a(Theme.text, Theme.dark ? 0.16 : 0.1)
+            color: !cr.on ? "transparent" : cr.active ? Theme.selected : Theme.a(Theme.text, Theme.dark ? 0.16 : 0.1)
+            border.color: cr.on && cr.active ? Theme.selectedEdge : "transparent"
         }
         Thumb { x: 12; anchors.verticalCenter: parent.verticalCenter; size: 16; entry: cr.entry }
         Text {
             visible: win.renaming !== cr.entry.path
             anchors { left: parent.left; leftMargin: 34; right: chev.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
             text: cr.entry.name
-            color: cr.on && cr.active ? Theme.onAccent : Theme.text
+            color: cr.on && cr.active ? Theme.selectedText : Theme.text
             elide: Text.ElideMiddle
             font { family: Theme.font; pixelSize: Theme.t(13); italic: cr.entry.link }
         }
@@ -1618,7 +1622,7 @@ FloatingWindow {
             id: chev
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             text: cr.entry.dir ? "›" : ""
-            color: cr.on && cr.active ? Theme.onAccent : Theme.textDim
+            color: cr.on && cr.active ? Theme.selectedText : Theme.textDim
             font { family: Theme.font; pixelSize: Theme.t(14) }
         }
     }
@@ -1722,6 +1726,9 @@ FloatingWindow {
             visible: img.status !== Image.Ready
             source: !th.entry ? "" : th.entry.dir ? Quickshell.iconPath(win.app.folderIcon(th.entry.path), "folder")
                                                   : win.app.icon(th.entry.icons ?? ["text-x-generic"])
+            // HUD themes: folder and file icons in the accent (pictures' previews keep their colours).
+            layer.enabled: Theme.hud
+            layer.effect: MultiEffect { colorization: 1.0; colorizationColor: Theme.accent; brightness: 0.15 }
         }
         Image {
             id: img

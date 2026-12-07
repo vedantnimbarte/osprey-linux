@@ -167,13 +167,13 @@ ShellRoot {
         Layout.preferredWidth: 1      // equal shares
         Layout.preferredHeight: 1
         radius: Theme.r(10)
-        color: op ? (mouse.pressed ? Qt.darker(Theme.accent, 1.2) : Theme.accent)
+        color: op ? (mouse.pressed ? Qt.darker(Theme.selected, 1.2) : Theme.selected)
              : mouse.pressed ? Theme.track : fn ? Theme.group : Theme.hover
-        border.color: Theme.stroke
+        border.color: op ? Theme.selectedEdge : Theme.stroke
         Text {
             anchors.centerIn: parent
             text: key.modelData
-            color: key.op ? Theme.onAccent : Theme.text
+            color: key.op ? Theme.selectedText : Theme.text
             font { family: Theme.font; pixelSize: key.fn && key.modelData.length > 1 ? 15 : 22; weight: key.op ? Font.DemiBold : Font.Normal }
         }
         MouseArea { id: mouse; anchors.fill: parent; onClicked: root.press(key.modelData) }

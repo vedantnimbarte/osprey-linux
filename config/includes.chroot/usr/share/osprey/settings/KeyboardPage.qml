@@ -314,13 +314,13 @@ Page {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 16; height: 16
                         radius: Theme.r(4)
-                        color: row.off ? "transparent" : Theme.accent
+                        color: row.off ? "transparent" : Theme.selected
                         border.color: row.off ? Theme.textDim : Theme.accent
                         Text {
                             anchors.centerIn: parent
                             visible: !row.off
                             text: "✓"
-                            color: Theme.onAccent
+                            color: Theme.selectedText
                             font { family: Theme.font; pixelSize: Theme.t(11); weight: Font.Bold }
                         }
                         MouseArea {
@@ -431,12 +431,12 @@ Page {
                                 width: 26; height: 22
                                 radius: Theme.r(5)
                                 opacity: row.off ? 0.45 : 1
-                                color: on ? Theme.accent : Theme.field
+                                color: on ? Theme.selected : Theme.field
                                 border.color: on ? Theme.accent : Theme.stroke
                                 Text {
                                     anchors.centerIn: parent
                                     text: ({ CTRL: "⌃", ALT: "⌥", SHIFT: "⇧", SUPER: "⌘" })[chip.modelData]
-                                    color: chip.on ? Theme.onAccent : Theme.text
+                                    color: chip.on ? Theme.selectedText : Theme.text
                                     font { family: Theme.font; pixelSize: Theme.t(12) }
                                 }
                                 MouseArea {

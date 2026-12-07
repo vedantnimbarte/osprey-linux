@@ -141,9 +141,9 @@ Page {
                 onClicked: if (modelData.dir) page.browseBackup(page.backup, entry.path)
                 Rectangle {     // checkbox
                     width: 18; height: 18; radius: 5
-                    color: page.picked[entry.path] ? Theme.accent : "transparent"
+                    color: page.picked[entry.path] ? Theme.selected : "transparent"
                     border.color: page.picked[entry.path] ? Theme.accent : Theme.stroke
-                    Text { anchors.centerIn: parent; text: "✓"; visible: page.picked[entry.path] ?? false; color: Theme.onAccent; font.pixelSize: Theme.t(12) }
+                    Text { anchors.centerIn: parent; text: "✓"; visible: page.picked[entry.path] ?? false; color: Theme.selectedText; font.pixelSize: Theme.t(12) }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.pick(entry.path, !page.picked[entry.path]) }
                 }
             }

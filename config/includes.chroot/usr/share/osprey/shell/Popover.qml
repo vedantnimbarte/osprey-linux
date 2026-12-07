@@ -15,6 +15,7 @@ PopupWindow {
         if (visible) { visible = false; return }
         source = src
         visible = true
+        Theme.sound("open")
     }
 
     anchor.item: source
@@ -38,6 +39,7 @@ PopupWindow {
         radius: Theme.r(16)
         color: Theme.panel
         border.color: Theme.stroke
+        transform: HudReveal { open: pop.visible }
         GlassEdge {}
         Item {
             id: body

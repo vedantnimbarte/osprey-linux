@@ -45,12 +45,12 @@ ComboBox {
         highlighted: c.highlightedIndex === index
         contentItem: Text {
             text: d.modelData
-            color: d.highlighted ? Theme.onAccent : Theme.text
+            color: d.highlighted ? Theme.selectedText : Theme.text
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
             font: c.font
         }
-        background: Rectangle { radius: Theme.r(5); color: d.highlighted ? Theme.accent : "transparent" }
+        background: Rectangle { radius: Theme.r(5); color: d.highlighted ? Theme.selected : "transparent"; border.color: d.highlighted ? Theme.selectedEdge : "transparent" }
     }
     popup: Popup {
         y: c.height + 2
@@ -65,8 +65,9 @@ ComboBox {
         }
         background: Rectangle {
             radius: Theme.r(8)
-            color: Theme.dark ? Theme.c.surface : "white"
+            color: Theme.hud ? Theme.window : Theme.dark ? Theme.c.surface : "white"
             border.color: Theme.stroke
+            HudEdge {}
         }
     }
 }

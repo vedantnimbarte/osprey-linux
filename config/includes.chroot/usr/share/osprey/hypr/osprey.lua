@@ -17,7 +17,8 @@ local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 local look = { radius = 14, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
                activeBorder = "rgba(0a84ff80)", inactiveBorder = "rgba(ffffff12)",
                font = "Inter", titleBar = "rgba(2c2c2eff)", titleText = "rgba(f5f5f7ff)", red = "rgba(ff453aff)",
-               yellow = "rgba(ffd60aff)", green = "rgba(32d74bff)", buttonIcon = "rgba(1c1c1eff)", buttonIdle = "rgba(f5f5f742)" }
+               yellow = "rgba(ffd60aff)", green = "rgba(32d74bff)", buttonIcon = "rgba(1c1c1eff)", buttonIdle = "rgba(f5f5f742)",
+               hud = false, cursor = "Bibata-Modern-Classic" }
 do
 	local ok, t = pcall(dofile, (os.getenv("HOME") or "") .. "/.config/osprey/theme.lua")
 	if ok and type(t) == "table" then for k, v in pairs(t) do look[k] = v end end
@@ -71,7 +72,7 @@ if type(prefs.monitors) == "table" then
 	end
 end
 
-hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
+hl.env("XCURSOR_THEME", look.cursor)
 hl.env("XCURSOR_SIZE", tostring(math.floor(tonumber(prefs.cursorSize) or 24)))   -- Accessibility > Pointer size
 hl.env("QS_ICON_THEME", "Papirus-Dark")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
@@ -162,6 +163,9 @@ hl.animation({ leaf = "windows", enabled = true, speed = 4, spring = "ospreySpri
 hl.animation({ leaf = "windowsIn", enabled = true, speed = 3, bezier = "ospreyOut", style = "popin 92%" })
 hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "ospreyIn", style = "popin 92%" })
 hl.animation({ leaf = "border", enabled = true, speed = 3, bezier = "ospreyOut" })
+-- HUD themes: the focused window's accent-to-blue border turns slowly round it.
+hl.curve("ospreyLinear", { type = "bezier", points = { { 0, 0 }, { 1, 1 } } })
+hl.animation({ leaf = "borderangle", enabled = look.hud == true, speed = 60, bezier = "ospreyLinear", style = "loop" })
 hl.animation({ leaf = "fade", enabled = true, speed = 2.5, bezier = "ospreyOut" })
 hl.animation({ leaf = "layersIn", enabled = true, speed = 2.2, bezier = "ospreyOut", style = "fade" })
 hl.animation({ leaf = "layersOut", enabled = true, speed = 1.6, bezier = "ospreyIn", style = "fade" })

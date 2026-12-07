@@ -16,6 +16,7 @@ Rectangle {
     implicitHeight: 52
     radius: Theme.r(12)
     color: Theme.tile
+    border.color: Theme.hud ? Theme.stroke : "transparent"
 
     MouseArea { anchors.fill: parent; onClicked: t.opened() }
 
@@ -23,9 +24,10 @@ Rectangle {
         anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
         spacing: 8
         Rectangle {
-            implicitWidth: 32; implicitHeight: 32; radius: 16
-            color: t.on ? Theme.accent : Theme.hover
-            SymIcon { anchors.centerIn: parent; implicitSize: 16; source: t.icon; color: t.on ? Theme.onAccent : Theme.text }
+            implicitWidth: 32; implicitHeight: 32; radius: Theme.hud ? 0 : 16
+            color: t.on ? Theme.selected : Theme.hover
+            border.color: t.on ? Theme.selectedEdge : "transparent"
+            SymIcon { anchors.centerIn: parent; implicitSize: 16; source: t.icon; color: t.on ? Theme.selectedText : Theme.text }
             MouseArea { anchors.fill: parent; onClicked: t.toggled() }
         }
         ColumnLayout {
@@ -36,7 +38,7 @@ Rectangle {
                 text: t.title
                 color: Theme.text
                 elide: Text.ElideRight
-                font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold }
+                font { family: Theme.font; pixelSize: Theme.t(12); weight: Font.DemiBold; capitalization: Theme.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: Theme.spread / 3 }
             }
             Text {
                 Layout.fillWidth: true

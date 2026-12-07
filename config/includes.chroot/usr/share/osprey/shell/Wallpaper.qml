@@ -34,6 +34,7 @@ Singleton {
             WlrLayershell.layer: WlrLayer.Background
             WlrLayershell.namespace: "osprey-wallpaper"
             Image {
+                id: pic
                 anchors.fill: parent
                 source: root.path
                 fillMode: Image.PreserveAspectCrop
@@ -42,6 +43,54 @@ Singleton {
                 asynchronous: true
                 cache: false
             }
+            LiveRings {
+                spec: Theme.hud && !(root.hasCustom && root.fromTheme) ? (Theme.rings[root.w] ?? null) : null
+                // The picture is cropped to the screen: find where its point (x, y) lands.
+                x: (parent.width - pic.paintedWidth) / 2 + (spec?.[0] ?? 0) * pic.paintedWidth - width / 2
+                y: (parent.height - pic.paintedHeight) / 2 + (spec?.[1] ?? 0) * pic.paintedHeight - height / 2
+                scaleBy: pic.paintedHeight
+            }
+        }
+    }
+
+    // HUD themes (theme.json "rings"): a dashed ring and three arcs turning slowly over the picture's own rings,
+    // in opposite directions. Drawn once; turning them is cheap. Reduce motion keeps them still.
+    component LiveRings: Item {
+        id: lr
+        property var spec: null           // [x, y, dashes radius, arcs radius], fractions of the picture
+        property real scaleBy: 0
+        visible: spec !== null && scaleBy > 0
+        width: (spec?.[2] ?? 0) * scaleBy * 2 + 8
+        height: width
+        readonly property color tint: Theme.accent
+        onTintChanged: { dashes.requestPaint(); arcs.requestPaint() }
+        onWidthChanged: { dashes.requestPaint(); arcs.requestPaint() }
+        function css(alpha) { return "rgba(" + Math.round(tint.r * 255) + "," + Math.round(tint.g * 255) + "," + Math.round(tint.b * 255) + "," + alpha + ")" }
+        Canvas {
+            id: dashes
+            anchors.fill: parent
+            onPaint: {
+                const c = getContext("2d"), r = (lr.spec?.[2] ?? 0) * lr.scaleBy
+                c.reset(); c.strokeStyle = lr.css(0.55); c.lineWidth = 2
+                for (let i = 0; i < 90; i++) {
+                    const a = i * 4 * Math.PI / 180
+                    c.beginPath(); c.arc(width / 2, height / 2, r, a, a + 1.6 * Math.PI / 180); c.stroke()
+                }
+            }
+            NumberAnimation on rotation { from: 0; to: 360; duration: 90000; loops: Animation.Infinite; running: Theme.motion && lr.visible }
+        }
+        Canvas {
+            id: arcs
+            anchors.fill: parent
+            onPaint: {
+                const c = getContext("2d"), r = (lr.spec?.[3] ?? 0) * lr.scaleBy
+                c.reset(); c.strokeStyle = lr.css(0.8); c.lineWidth = Math.max(3, lr.scaleBy * 0.006)
+                for (let i = 0; i < 3; i++) {
+                    const a = i * 2 * Math.PI / 3
+                    c.beginPath(); c.arc(width / 2, height / 2, r, a, a + 40 * Math.PI / 180); c.stroke()
+                }
+            }
+            NumberAnimation on rotation { from: 360; to: 0; duration: 30000; loops: Animation.Infinite; running: Theme.motion && lr.visible }
         }
     }
 }

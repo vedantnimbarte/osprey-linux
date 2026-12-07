@@ -9,6 +9,7 @@ Rectangle {
     radius: Theme.r(10)
     color: Theme.group
     border.color: Theme.stroke
+    HudEdge {}
     ColumnLayout {
         id: col
         width: parent.width

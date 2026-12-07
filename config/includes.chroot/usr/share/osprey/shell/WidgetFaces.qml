@@ -20,7 +20,7 @@ Item {
         font { family: Theme.font; pixelSize: Theme.t(13) }
     }
     component Dim: Label { color: Theme.textDim; font.pixelSize: Theme.t(12) }
-    component Heading: Label { color: Theme.accent; font { pixelSize: Theme.t(11); weight: Font.Bold } }
+    component Heading: Label { color: Theme.accent; font { pixelSize: Theme.t(11); weight: Font.Bold; capitalization: Theme.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: Theme.spread } }
     component Chip: Rectangle {
         id: chip
         property string text
@@ -112,26 +112,95 @@ Item {
         }
     }
 
+    // HUD themes' clock: rings turning slowly around the time, and an arc counting the seconds.
+    // Reduce motion stops the rings.
+    component HudDial: Item {
+        id: hd
+        property date date
+        property bool showTime: true
+        readonly property color tint: Theme.accent
+        onTintChanged: { for (const c of [outer, mid, ticks, secs]) c.requestPaint() }
+        onDateChanged: secs.requestPaint()
+        function css(c, alpha) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + alpha + ")" }
+        // Arc from a0 to a1 degrees, clockwise from 12 o'clock, at r (a share of the dial's radius).
+        function arc(c, r, a0, a1, w, alpha) {
+            const R = Math.min(c.canvas.width, c.canvas.height) / 2
+            c.strokeStyle = css(hd.tint, alpha); c.lineWidth = w
+            c.beginPath(); c.arc(c.canvas.width / 2, c.canvas.height / 2, R * r, (a0 - 90) * Math.PI / 180, (a1 - 90) * Math.PI / 180); c.stroke()
+        }
+        Canvas {
+            id: outer
+            anchors.fill: parent
+            onPaint: { const c = getContext("2d"); c.reset(); for (let i = 0; i < 40; i++) hd.arc(c, 0.96, i * 9, i * 9 + 4, 2, 0.5) }
+            NumberAnimation on rotation { from: 0; to: 360; duration: 60000; loops: Animation.Infinite; running: Theme.motion && hd.visible }
+        }
+        Canvas {
+            id: mid
+            anchors.fill: parent
+            onPaint: { const c = getContext("2d"); c.reset(); for (let i = 0; i < 3; i++) hd.arc(c, 0.8, i * 120, i * 120 + 70, 4, 0.85) }
+            NumberAnimation on rotation { from: 360; to: 0; duration: 24000; loops: Animation.Infinite; running: Theme.motion && hd.visible }
+        }
+        Canvas {
+            id: ticks
+            anchors.fill: parent
+            onPaint: {
+                const c = getContext("2d"); c.reset()
+                for (let i = 0; i < 60; i++) hd.arc(c, i % 5 ? 0.7 : 0.69, i * 6 - 0.6, i * 6 + 0.6, i % 5 ? 4 : 8, i % 5 ? 0.35 : 0.7)
+                hd.arc(c, 0.62, 0, 360, 1, 0.35)
+            }
+        }
+        Canvas {
+            id: secs
+            anchors.fill: parent
+            onPaint: { const c = getContext("2d"); c.reset(); hd.arc(c, 0.88, 0, Math.max(1, hd.date.getSeconds() * 6), 1.5, 1) }
+        }
+        Column {
+            visible: hd.showTime
+            anchors.centerIn: parent
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Qt.formatTime(hd.date, Theme.clock24 ? "HH:mm" : "h:mm")
+                color: Theme.accent
+                font { family: Theme.display; pixelSize: Theme.t(Math.round(hd.width * 0.14)); weight: Font.DemiBold }
+            }
+            Dim {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: Qt.formatDate(hd.date, "ddd d MMM").toUpperCase()
+                font { family: Theme.display; pixelSize: Theme.t(10); letterSpacing: 1.5 }
+            }
+        }
+    }
+
     // ------------------------------------------------------------------------------------------ the widgets
 
     component Clock: Face {
         id: f
         action: () => WidgetData.run(["osprey-clock"])
         ColumnLayout {
+            visible: f.medium || !Theme.hud
             width: f.medium ? parent.width / 2 : parent.width
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             Label {
                 text: Qt.formatTime(WidgetData.now, Theme.clock24 ? "HH:mm" : "h:mm")
-                font { pixelSize: Theme.t(48); weight: Font.Light }
+                color: Theme.hud ? Theme.accent : Theme.text
+                font { family: Theme.display; pixelSize: Theme.t(Theme.hud ? 40 : 48); weight: Font.Light }
             }
             Dim { Layout.fillWidth: true; text: Qt.formatDate(WidgetData.now, "dddd"); font.pixelSize: Theme.t(14) }
             Dim { Layout.fillWidth: true; text: Qt.formatDate(WidgetData.now, "d MMMM yyyy"); font.pixelSize: Theme.t(14) }
         }
         Analog {
-            visible: f.medium
+            visible: f.medium && !Theme.hud
             width: 160; height: 160
             anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            date: WidgetData.now
+        }
+        HudDial {
+            visible: Theme.hud
+            showTime: !f.medium
+            width: f.medium ? 160 : Math.min(f.width, f.height); height: width
+            x: f.medium ? f.width - width - 12 : (f.width - width) / 2
+            y: (f.height - height) / 2
             date: WidgetData.now
         }
     }

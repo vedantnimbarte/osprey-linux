@@ -86,4 +86,13 @@ Page {
         SRow { visible: page.inputs.length === 0; label: I18n.tr("No input devices found") }
     }
     Caption { text: I18n.tr("Click a device to use it. Bluetooth headphones appear here once connected.") }
+
+    Header { text: I18n.tr("Interface") }
+    Group {
+        SRow {
+            label: I18n.tr("Interface sounds")
+            detail: I18n.tr("Short sounds when menus open, notifications arrive and the screen locks. They come with HUD themes such as Arc HUD.")
+            Toggle { checked: Theme.prefs.uiSounds; onToggled: on => Theme.set("uiSounds", on) }
+        }
+    }
 }

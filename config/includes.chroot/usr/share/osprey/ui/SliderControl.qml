@@ -25,9 +25,11 @@ Item {
     Rectangle {
         x: (s.width - width) * s.frac
         anchors.verticalCenter: parent.verticalCenter
-        width: 18; height: 18; radius: 9
-        color: "white"
-        border.color: Qt.rgba(0, 0, 0, 0.18)
+        // HUD themes: a diamond with an accent outline.
+        width: Theme.hud ? 14 : 18; height: width; radius: Theme.hud ? 0 : 9
+        rotation: Theme.hud ? 45 : 0
+        color: Theme.hud ? Theme.window : "white"
+        border { color: Theme.hud ? Theme.accent : Qt.rgba(0, 0, 0, 0.18); width: Theme.hud ? 2 : 1 }
     }
     MouseArea {
         anchors.fill: parent

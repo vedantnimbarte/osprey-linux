@@ -42,6 +42,7 @@ PanelWindow {
         radius: Theme.r(14)
         color: Theme.panel
         border.color: Theme.stroke
+        GlassEdge {}
         focus: true
         Keys.onEscapePressed: cap.visible = false
         MouseArea { anchors.fill: parent }
