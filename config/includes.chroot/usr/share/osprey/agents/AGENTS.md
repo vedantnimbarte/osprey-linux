@@ -54,7 +54,7 @@ If the `osprey` MCP server is connected, prefer its tools over editing files: `l
 - `osprey-backup status|now|disks` (backups), `osprey-atomic status|update` (atomic updates), `osprey-index search "…"` (search by meaning).
 
 ## Installing software
-- `osprey-get list` / `osprey-get install ID` (catalog in `/usr/share/osprey/catalog.json`: docker, mise, node, uv, databases, ollama, agents, cuda…). It asks for the password itself when needed.
+- `osprey-get list` / `osprey-get install ID` / `osprey-get remove ID` (catalog in `/usr/share/osprey/catalog.json`: apps from Flathub and Debian, web apps, services, docker, mise, node, rust, go, uv, databases, ollama, agents, cuda…), `osprey-get sets` / `osprey-get set NAME` (gaming, creative, office, chat, web, python…), `osprey-get webapp NAME URL`. It asks for the password itself when needed. ⌘⌥A opens the same as a keyboard menu.
 - Language versions: `mise use -g node@22`, `mise use python@3.12` (per project). Python projects: `uv`.
 - Debian packages: `sudo apt install …` (ask the user first). Flatpak apps: `flatpak install flathub ID`.
 - Prefer user-level installs (mise, uv, npm via mise) over system ones.

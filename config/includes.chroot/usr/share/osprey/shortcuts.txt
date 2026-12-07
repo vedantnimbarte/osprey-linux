@@ -81,6 +81,7 @@ desktop-move | CTRL + SHIFT + # | Move window to desktop 1…9
 spotlight | SUPER + Space | Search
 files | SUPER + ALT + Space | Files
 emoji | SUPER + CTRL + Space | Emoji & symbols
+install | SUPER + ALT + A | Install or remove apps | by category, a ready-made set, or type a name
 clipboard | SUPER + ALT + V | Clipboard history | Return pastes the item
 colorpick | SUPER + CTRL + C | Pick a colour on screen | copies #rrggbb
 themes | SUPER + CTRL + SHIFT + Space | Themes

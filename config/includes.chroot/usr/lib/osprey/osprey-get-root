@@ -2,16 +2,26 @@
 # Root half of osprey-get: system packages, services and repositories for one catalog item.
 # Run through pkexec by osprey-get (polkit action org.osprey.get) or by osprey-install-apps at first boot.
 #   osprey-get-root ID [USER]      USER: account to add to groups (docker); default: the pkexec caller
-# Items with nothing to do as root exit 0. Unknown IDs are refused.
+#   osprey-get-root remove ID      take the item's system part away (its data stays)
+# Items with nothing to do as root exit 0. Unknown IDs are refused. Catalog entries with "flatpak", "apt"
+# and "ports" need no code here.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
+mode=install
+[ "${1:-}" = remove ] && { mode=remove; shift; }
 id="${1:-}"
 user="${2:-}"
 if [ -z "$user" ] && [ -n "${PKEXEC_UID:-}" ]; then user=$(id -nu "$PKEXEC_UID"); fi
 [ "$(id -u)" = 0 ] || { echo "osprey-get-root must run as root" >&2; exit 1; }
 python3 -c 'import json,sys; sys.exit(0 if sys.argv[1] in {i["id"] for i in json.load(open("/usr/share/osprey/catalog.json"))} else 1)' "$id" \
 	|| { echo "unknown item: $id" >&2; exit 2; }
+
+# The item's data in the catalog: field NAME -> its value (a list joined with spaces).
+field() { python3 -c 'import json,sys; v=next(i for i in json.load(open("/usr/share/osprey/catalog.json")) if i["id"]==sys.argv[1]).get(sys.argv[2], ""); print(" ".join(v) if isinstance(v, list) else v)' "$id" "$1"; }
+FLATPAK=$(field flatpak)
+APT=$(field apt)
+PORTS=$(field ports)
 
 updated=0
 staged=0
@@ -27,6 +37,16 @@ apt_install() {
 	[ "$updated" = 1 ] || { apt-get update -q; updated=1; }
 	apt-get install -y "${missing[@]}"
 }
+apt_remove() {
+	local p present=()
+	for p in "$@"; do dpkg -s "$p" >/dev/null 2>&1 && present+=("$p"); done
+	[ ${#present[@]} -gt 0 ] || return 0
+	if grep -q readonly /etc/osprey/updates 2>/dev/null; then
+		/usr/bin/osprey-atomic remove "${present[@]}" && staged=1
+		return
+	fi
+	apt-get remove -y "${present[@]}"
+}
 # The same policy as osprey-get, checked here too: this runs as root and could be called directly.
 policy_off() { [ "$(/usr/bin/osprey-policy get "$1" 2>/dev/null)" = false ]; }
 flathub() {
@@ -41,6 +61,11 @@ open_port() {
 	local p
 	for p in "$@"; do ufw allow "$p" >/dev/null; done
 }
+close_port() {
+	command -v ufw >/dev/null || return 0
+	local p
+	for p in "$@"; do ufw delete allow "$p" >/dev/null 2>&1 || true; done
+}
 has_nvidia() { lspci -d 10de::0300 -n | grep -q . || lspci -d 10de::0302 -n | grep -q .; }
 has_amd() { lspci -d 1002::0300 -n | grep -q . || lspci -d 1002::0380 -n | grep -q .; }
 
@@ -54,8 +79,32 @@ ollama_fetch() { # name
 	fi
 }
 
+if [ "$mode" = remove ]; then
+	case "$id" in
+	steam) apt_remove steam-installer ;;
+	docker) apt_remove docker.io docker-cli docker-compose ;;      # images and volumes stay in /var/lib/docker
+	ollama)
+		systemctl disable --now ollama.service 2>/dev/null || true
+		rm -rf /usr/local/bin/ollama /usr/local/lib/ollama ;;       # downloaded models stay in /usr/share/ollama
+	cuda) apt_remove nvidia-cuda-toolkit ;;
+	nvidia-container) apt_remove nvidia-container-toolkit ;;
+	rocm) apt_remove rocminfo rocm-smi ;;
+	im-*) apt_remove "$(/usr/bin/osprey-input package "$id")" ;;
+	tailscale) apt_remove tailscale ;;
+	*)	if [ -n "$FLATPAK" ]; then flatpak uninstall -y --noninteractive "$FLATPAK" || true
+		elif [ -n "$APT" ]; then
+			# shellcheck disable=SC2086 # a list of packages
+			apt_remove $APT
+		fi ;;
+	esac
+	# shellcheck disable=SC2086 # a list of ports
+	[ -z "$PORTS" ] || close_port $PORTS
+	[ "$staged" = 1 ] && exit 10
+	exit 0
+fi
+
 case "$id" in
-ollama|lmstudio|nvidia-container|rocm)
+ollama|lmstudio|nvidia-container|rocm|tailscale)
 	policy_off internetInstalls && { echo "$id comes from outside Debian: turned off by /etc/osprey/policy.json" >&2; exit 3; } ;;
 esac
 case "$id" in
@@ -65,11 +114,6 @@ steam)
 	echo "steam steam/question select I AGREE" | debconf-set-selections
 	echo "steam steam/license note ''" | debconf-set-selections
 	apt_install steam-installer mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 ;;
-chromium) apt_install chromium ;;
-libreoffice) apt_install libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 ;;
-vscode) flathub com.visualstudio.code ;;
-zed) flathub dev.zed.Zed ;;
-spotify) flathub com.spotify.Client ;;
 dev-tools) apt_install build-essential pkg-config libssl-dev zlib1g-dev libffi-dev python3-dev python3-venv ;;
 docker)
 	apt_install docker.io docker-cli docker-compose
@@ -88,9 +132,6 @@ ollama)
 	systemctl daemon-reload
 	systemctl enable --now ollama.service ;;
 lmstudio) apt_install libfuse2t64 ;;
-phone) apt_install kdeconnect; open_port 1714:1764/udp 1714:1764/tcp ;;
-localsend) flathub org.localsend.localsend_app; open_port 53317/udp 53317/tcp ;;
-bottles) flathub com.usebottles.bottles ;;
 im-*) apt_install "$(/usr/bin/osprey-input package "$id")" ;;
 semantic-search) apt_install python3-numpy ;;
 cuda) apt_install nvidia-cuda-toolkit ;;
@@ -111,7 +152,22 @@ rocm)
 		ollama_fetch ollama-linux-amd64-rocm
 		systemctl restart ollama.service
 	fi ;;
-*) ;;   # user-only item (mise, uv, agents, databases…)
+tailscale)
+	curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+	curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list
+	updated=0
+	apt_install tailscale
+	systemctl enable --now tailscaled.service
+	# The account that installed it may sign in and change settings without sudo (tailscale up).
+	[ -z "$user" ] || tailscale set --operator="$user" 2>/dev/null || true ;;
+*)	# Data in the catalog: an app from Flathub or Debian packages (and the ports other devices reach it on).
+	if [ -n "$FLATPAK" ]; then flathub "$FLATPAK"
+	elif [ -n "$APT" ]; then
+		# shellcheck disable=SC2086 # a list of packages
+		apt_install $APT
+	fi
+	# shellcheck disable=SC2086 # a list of ports
+	[ -z "$PORTS" ] || open_port $PORTS ;;
 esac
 # 10: installed into the next system (read-only mode); osprey-get tells the user to restart.
 [ "$staged" = 1 ] && exit 10

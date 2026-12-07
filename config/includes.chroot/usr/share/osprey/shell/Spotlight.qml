@@ -29,7 +29,11 @@ PanelWindow {
     property bool hasIndex: false
     property int current: 0
 
-    property string mode: "search"      // search | ask | clipboard | emoji
+    property string mode: "search"      // search | ask | clipboard | emoji | install
+    // Install mode (⌘⌥A): where you are in the menu: [] the start, ["install"] categories, ["install", category]
+    // its apps, ["sets"] ready-made sets, ["remove"] what you installed. Backspace or Escape go back up.
+    property var path: []
+    property var sets: []               // osprey-get sets --json
     property var clips: []              // osprey-clip list --json
     property var emojiAll: []           // parsed once from Unicode's emoji-test.txt
     readonly property int emojiCols: 12
@@ -95,6 +99,7 @@ PanelWindow {
         Ai.stop()
         Ai.answer = ""; Ai.error = ""; Ai.source = ""
         mode = m
+        path = []
         context = ""; image = ""
         query = ""; input.text = ""
         current = 0
@@ -103,6 +108,7 @@ PanelWindow {
         if (m === "search") { installedProc.running = true; indexProbe.running = true; themeProc.running = true }
         if (m === "clipboard") { clips = []; clipProc.running = true }
         if (m === "emoji" && !emojiAll.length) emojiProc.running = true
+        if (m === "install") { installedProc.running = true; setsProc.running = true }
     }
     function close() { visible = false; Ai.stop() }
     function toggle() { if (visible) close(); else open("search") }
@@ -127,9 +133,58 @@ PanelWindow {
                     run: () => Quickshell.execDetached(["osprey-get", "install", x.i.id]) })
     }
 
+    // ------------------------------------------------------------------ install menu (⌘⌥A)
+    // The catalog's categories by the names the App Store shows.
+    readonly property var categoryTitles: ({
+        "Editors & Terminals": I18n.tr("Code & Terminal"), "Gaming": I18n.tr("Games"), "Media & Creative": I18n.tr("Creative"),
+        "Productivity & Chat": I18n.tr("Work & Chat"), "Development": I18n.tr("Develop") })
+    readonly property var categoryIcons: ({
+        "Apps": "applications-other", "Editors & Terminals": "utilities-terminal", "Gaming": "applications-games",
+        "Media & Creative": "applications-graphics", "Productivity & Chat": "applications-office", "Web Apps": "web-browser",
+        "Services": "network-server", "Development": "applications-development", "AI": "starred", "GPU": "video-display",
+        "Languages": "preferences-desktop-locale" })
+    function go(p) { path = p; query = ""; input.text = ""; current = 0 }
+    function back() { if (path.length) go(path.slice(0, -1)); else close() }
+    function appRow(i) {
+        return installed[i.id]
+            ? { title: i.name, subtitle: I18n.tr("Installed · Enter removes it"), icon: i.icon, kind: "Remove",
+                run: () => Quickshell.execDetached(["osprey-get", "remove", i.id]) }
+            : { title: i.name, subtitle: i.detail, icon: i.icon, kind: "Install",
+                run: () => Quickshell.execDetached(["osprey-get", "install", i.id]) }
+    }
+    function installMenu(q) {
+        const hit = t => !q || Logic.score(q, t) > 0
+        const byScore = list => list.map(i => ({ i, s: Logic.score(q, i.name) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.i)
+        if (path.length === 0) {
+            if (q) return byScore(catalog).slice(0, 30).map(appRow)     // type a name straight away
+            return [
+                { title: I18n.tr("Install an App"), subtitle: I18n.tr("By category: games, creative, code, web apps…"), icon: "system-software-install", kind: "Menu", keep: true, run: () => go(["install"]) },
+                { title: I18n.tr("Install a Set"), subtitle: I18n.tr("Everything for gaming, creative work, web development…"), icon: "view-app-grid", kind: "Menu", keep: true, run: () => go(["sets"]) },
+                { title: I18n.tr("Remove an App"), subtitle: I18n.tr("Apps from the catalog that you installed"), icon: "user-trash", kind: "Menu", keep: true, run: () => go(["remove"]) },
+                { title: I18n.tr("Open the App Store"), subtitle: I18n.tr("The same apps, with Flathub and updates"), icon: "system-software-install", kind: "App Store", run: () => Quickshell.execDetached(["osprey-store"]) },
+            ]
+        }
+        if (path[0] === "install" && path.length === 1) {
+            const cats = [...new Set(catalog.map(i => i.category))]
+            return cats.filter(c => hit(categoryTitles[c] ?? c)).map(c => ({
+                title: categoryTitles[c] ?? c, subtitle: catalog.filter(i => i.category === c).map(i => i.name).slice(0, 5).join(", ") + "…",
+                icon: categoryIcons[c] ?? "applications-other", kind: "Category", keep: true, run: () => go(["install", c]) }))
+        }
+        if (path[0] === "install") {
+            const apps = catalog.filter(i => i.category === path[1])
+            return (q ? byScore(apps) : apps).map(appRow)
+        }
+        if (path[0] === "sets")
+            return sets.filter(x => hit(x.name)).map(x => ({ title: x.name, subtitle: x.names.join(", "), icon: x.icon, kind: "Set",
+                                                            run: () => Quickshell.execDetached(["osprey-get", "set", x.id]) }))
+        const mine = catalog.filter(i => installed[i.id])                        // remove
+        return (q ? byScore(mine) : mine).map(appRow)
+    }
+
     // Results: [{ title, subtitle, icon, kind, run, keep }]
     readonly property var results: {
         const q = query.trim().toLowerCase()
+        if (mode === "install") return installMenu(q)
         if (mode === "clipboard")
             return clips.map((c, n) => ({ c, n }))
                 .filter(x => !q || x.c.text.toLowerCase().includes(q))
@@ -228,6 +283,7 @@ PanelWindow {
     IpcHandler {
         target: "spotlight"
         function toggle(): void { spot.toggle() }
+        function install(): void { if (spot.visible && spot.mode === "install") spot.close(); else spot.open("install") }
         function ask(): void { spot.askSelection() }
         function askImage(path: string): void { spot.askImage(path) }
         // Voice commands: a question (asked right away), or a search.
@@ -267,6 +323,11 @@ PanelWindow {
                 spot.context = text.length > 20000 ? text.slice(0, 20000) : text
             }
         }
+    }
+    Process {
+        id: setsProc
+        command: ["osprey-get", "sets", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { spot.sets = JSON.parse(text) } catch (e) {} } }
     }
     Process {
         id: installedProc
@@ -350,7 +411,8 @@ PanelWindow {
                 x: 18
                 anchors.verticalCenter: parent.verticalCenter
                 implicitSize: 22
-                source: Quickshell.iconPath(({ ask: "starred-symbolic", clipboard: "edit-paste-symbolic", emoji: "face-smile-symbolic" })[spot.mode] ?? "system-search-symbolic", "edit-find")
+                source: Quickshell.iconPath(({ ask: "starred-symbolic", clipboard: "edit-paste-symbolic", emoji: "face-smile-symbolic",
+                                               install: "system-software-install-symbolic" })[spot.mode] ?? "system-search-symbolic", "edit-find")
                 opacity: spot.mode === "ask" ? 0.9 : 0.6
             }
             TextInput {
@@ -361,7 +423,7 @@ PanelWindow {
                 font { family: Theme.font; pixelSize: Theme.t(22) }
                 clip: true
                 onTextChanged: { spot.query = text; spot.current = 0; spot.files = []; spot.meaning = []; debounce.restart(); meaningDebounce.restart() }
-                Keys.onEscapePressed: spot.close()
+                Keys.onEscapePressed: spot.mode === "install" ? spot.back() : spot.close()
                 Keys.onReturnPressed: e => spot.answering && !Ai.busy && Ai.answer ? spot.copyAnswer() : spot.run(spot.current)
                 Keys.onEnterPressed: e => spot.answering && !Ai.busy && Ai.answer ? spot.copyAnswer() : spot.run(spot.current)
                 Keys.onUpPressed: spot.current = Math.max(0, spot.current - (spot.mode === "emoji" ? spot.emojiCols : 1))
@@ -370,13 +432,19 @@ PanelWindow {
                 Keys.onPressed: e => {
                     // Backspace in an empty field removes the attachment.
                     if (e.key === Qt.Key_Backspace && !input.text && (spot.context || spot.image)) { spot.context = ""; spot.image = ""; e.accepted = true }
+                    // …and in the install menu goes back up a level.
+                    else if (e.key === Qt.Key_Backspace && !input.text && spot.mode === "install" && spot.path.length) { spot.back(); e.accepted = true }
                 }
                 Text {
                     visible: !input.text
                     anchors.verticalCenter: parent.verticalCenter
                     text: spot.mode === "ask" ? (spot.context || spot.image ? "Ask about this, or pick an action" : "Ask anything")
                         : spot.mode === "clipboard" ? (spot.clips.length ? "Search earlier copies" : "Nothing copied yet")
-                        : spot.mode === "emoji" ? "Search emoji" : "Search"
+                        : spot.mode === "emoji" ? "Search emoji"
+                        : spot.mode === "install" ? (spot.path[0] === "install" && spot.path.length > 1 ? (spot.categoryTitles[spot.path[1]] ?? spot.path[1])
+                                                     : spot.path[0] === "install" ? "Choose a category" : spot.path[0] === "sets" ? "Choose a set"
+                                                     : spot.path[0] === "remove" ? "Remove an app" : "Install or remove apps, or type a name")
+                        : "Search"
                     color: Theme.textDim
                     font: input.font
                 }

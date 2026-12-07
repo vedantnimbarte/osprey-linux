@@ -41,8 +41,9 @@ ShellRoot {
               + "and right-click for Compress, Open With and more.",
           keys: [["⌘", "⌥", "Space"]], try: "Open Files", run: () => root.run(["osprey-files"]) },
         { icon: "system-software-install-symbolic", color: "#5e5ce6", title: I18n.tr("Get more apps"),
-          text: I18n.tr("The App Store installs apps with one click: browsers, editors, games, developer tools. Updates arrive in the background."),
-          keys: [], try: "Open the App Store", run: () => root.run(["osprey-store"]) },
+          text: I18n.tr("Pick what you use this computer for and everything for it installs in the background. Any time later, ")
+              + "⌘⌥A installs or removes apps by category, or open the App Store.",
+          keys: [["⌘", "⌥", "A"]], sets: true, try: "Open the App Store", run: () => root.run(["osprey-store"]) },
         { icon: "input-keyboard-symbolic", color: "#8e8e93", title: I18n.tr("You're all set"),
           text: I18n.tr("Every shortcut is listed in System Settings › Keyboard, where you can change them too. ")
               + "Open this tour again from Apps or Search: search for “Welcome”.",
@@ -50,6 +51,19 @@ ShellRoot {
     ]
     property int page: 0
     readonly property var p: pages[page]
+
+    // "Get more apps": the ready-made sets (osprey-get sets), and the ones started from here.
+    property var sets: []
+    property var started: ({})
+    Process {
+        running: true
+        command: ["osprey-get", "sets", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { root.sets = JSON.parse(text) } catch (e) { root.sets = [] } } }
+    }
+    function getSet(s) {
+        root.run(["osprey-get", "set", s.id])
+        started = Object.assign({}, started, { [s.id]: true })
+    }
 
     function sh(cmd) { Quickshell.execDetached(["sh", "-c", cmd]) }
     function run(argv) { Quickshell.execDetached(argv) }
@@ -189,6 +203,21 @@ ShellRoot {
                     text: root.p.hint ?? ""
                     color: Theme.textDim
                     font { family: Theme.font; pixelSize: Theme.t(11) }
+                }
+                Flow {
+                    visible: !!root.p.sets
+                    Layout.fillWidth: true
+                    Layout.topMargin: 18
+                    spacing: 8
+                    Repeater {
+                        model: root.sets
+                        Button {
+                            required property var modelData
+                            text: (root.started[modelData.id] ? "✓ " : "") + modelData.name
+                            enabled: !root.started[modelData.id]
+                            onClicked: root.getSet(modelData)
+                        }
+                    }
                 }
                 Button {
                     visible: !!root.p.try
