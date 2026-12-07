@@ -36,7 +36,7 @@ def read(p):
 
 # Every bundled theme is valid and has a wallpaper.
 themes = t.all_themes()
-assert [x["id"] for x in themes][:2] == ["osprey-dark", "osprey-light"] and len(themes) == 9, [x["id"] for x in themes]
+assert [x["id"] for x in themes][:2] == ["osprey-dark", "osprey-light"] and len(themes) == 10, [x["id"] for x in themes]
 assert all(x["wallpapers"] for x in themes if not x["id"].startswith("osprey-")), "theme without wallpaper"
 
 # Old settings (appearance) map to themes; auto follows the clock.
@@ -112,6 +112,12 @@ v = t.validate({"colors": dict.fromkeys(t.COLORS, "#112233"), "rings": {"../x.pn
                 "style": {"fontScale": 9}}, "/x")
 assert v["rings"] == {} and v["style"]["fontScale"] == 1.5 and v["style"]["cursor"] == "Bibata-Modern-Classic"
 assert "hud = false" in t.hypr_lua(t.load("nord"))
+# Amber Terminal: the same HUD, amber, with its own cursors, rings over pictures 1 and 3, and lock-screen rings.
+a = t.load("amber")
+assert a["style"]["hud"] and a["style"]["cursor"] == "Osprey-HUD-Amber" and a["lockRing"].endswith("/amber/lock-ring.png")
+assert set(a["rings"]) == {a["wallpapers"][0], a["wallpapers"][2]} and len(a["wallpapers"]) == 3
+assert os.path.isfile(os.path.join(ROOT, "usr/share/icons/Osprey-HUD-Amber/cursors/left_ptr"))
+assert 'activeBorder = { colors = { "rgba(ffb000ee)", "rgba(ff9a3cee)" }, angle = 45 }' in t.hypr_lua(a)
 # Login screen: a bundled theme only, written for the greeter; off removes it.
 t.LOGIN = os.path.join(home, "login-theme.json")
 d = t.login_screen("arc-hud")

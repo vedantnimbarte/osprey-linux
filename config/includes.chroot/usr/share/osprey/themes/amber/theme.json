@@ -1,0 +1,39 @@
+{
+  "name": "Amber Terminal",
+  "dark": true,
+  "colors": {
+    "background": "#0b0800",
+    "surface": "#171005",
+    "foreground": "#ffd9a0",
+    "muted": "#9a7544",
+    "accent": "#ffb000",
+    "red": "#ff5f3a",
+    "green": "#c8d65a",
+    "yellow": "#ffd54a",
+    "orange": "#ff8a1f",
+    "blue": "#ff9a3c",
+    "magenta": "#ff7b5c",
+    "cyan": "#ffc870"
+  },
+  "style": {
+    "radius": 0,
+    "gapsIn": 4,
+    "gapsOut": 10,
+    "border": 1,
+    "glass": true,
+    "shadow": false,
+    "font": "JetBrains Mono",
+    "fontScale": 0.95,
+    "displayFont": "JetBrains Mono",
+    "monoFont": "JetBrains Mono",
+    "activeBorder": "#ffb000cc",
+    "inactiveBorder": "#ffb00033",
+    "icons": "Papirus-Dark",
+    "cursor": "Osprey-HUD-Amber",
+    "hud": true
+  },
+  "rings": {
+    "wallpapers/1.png": [0.5, 0.3, 0.16, 0.135],
+    "wallpapers/3.png": [0.5, 0.419, 0.205, 0.137]
+  }
+}

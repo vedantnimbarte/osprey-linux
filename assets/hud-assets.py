@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Draws the HUD themes' pictures and makes their interface sounds, with the standard library only.
 
-  python3 assets/hud-assets.py         write every asset (about half a minute)
+  python3 assets/hud-assets.py [THEME…]   write the assets of every HUD theme, or of the ones named
+                                         (arc-hud, amber), and the shared ones (about half a minute each)
 
 Pictures are lines of light added onto a dark background: arcs, lines and dots are splatted into an
 intensity buffer (one for the accent colour, one for white), then mixed over a radial gradient.
 Writes, under config/includes.chroot/usr/share/osprey:
-  themes/arc-hud/wallpapers/1-3.png   desktop pictures (2560x1440)
-  themes/arc-hud/lock-ring.png        rings behind the lock screen clock (transparent)
-  hud/scanline.png                    the scanline tile laid over HUD panels
+  themes/THEME/wallpapers/1-3.png     desktop pictures (2560x1440)
+  themes/THEME/lock-ring.png          rings behind the lock screen clock (transparent)
+  ../icons/Osprey-HUD[-Amber]         the theme's cursors (Xcursor)
+  hud/scanline.png                    the scanline tile laid over HUD panels (every HUD theme)
   sounds/*.wav                        interface sounds (Settings › Sound › Interface sounds)
-  ../icons/Osprey-HUD                 the HUD cursor theme (Xcursor)
 """
 import math
 import os
@@ -23,10 +24,9 @@ from array import array
 
 OSPREY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "includes.chroot", "usr", "share", "osprey")
 
-# Arc HUD colours (themes/arc-hud/theme.json)
-ACCENT = (0x35, 0xd0, 0xff)
-BG_IN = (0x0a, 0x1c, 0x2a)       # background at the focus point
-BG_OUT = (0x02, 0x05, 0x08)      # background at the corners
+# The theme being drawn (use() sets them from THEMES, at the end): its accent, the background at the focus
+# point and at the corners, and the dark outline of its cursors.
+ACCENT = BG_IN = BG_OUT = DARK = None
 
 
 # ------------------------------------------------------------------ files
@@ -284,6 +284,52 @@ def wallpaper_schematic():
     return c, (cx, cy)
 
 
+def wallpaper_terrain():
+    """A wireframe landscape scanned from above, a targeting reticle over it and readouts at the side."""
+    c = Canvas(W, H)
+    rnd = random.Random(5)
+    hy = H * 0.46
+    for _ in range(500):                                 # stars above the horizon
+        c.splat(rnd.uniform(0, W), rnd.uniform(0, hy - 40), rnd.uniform(0.15, 0.7))
+    for k in range(-4, 5):                               # horizon haze
+        c.line(0, hy + k, W - 2, hy + k, width=1, v=0.18 * math.exp(-(k / 2.5) ** 2))
+
+    def height(u, z):                                    # hills, with a valley down the middle
+        return (math.sin(u * 3.1 + z * 0.7) * 0.5 + math.sin(u * 7.3 - z * 1.9) * 0.25 + math.sin(z * 0.9) * 0.4) \
+            * (0.25 + 0.75 * abs(u))
+
+    def project(u, z):
+        return W / 2 + u * W * 1.5 / z, hy - (height(u, z) * 0.55 - 1.0) * H * 0.42 / z
+
+    cols, rows = 64, 34
+    zs = [1.2 + j * 0.32 for j in range(rows)]
+    for j, z in enumerate(zs):                           # lines across, fading into the distance
+        pts = [project(-1 + 2 * i / cols, z) for i in range(cols + 1)]
+        for a, b in zip(pts, pts[1:]):
+            c.line(*a, *b, width=1.2, v=0.55 / (1 + j * 0.12))
+    for i in range(cols + 1):                            # and lines away from you
+        u = -1 + 2 * i / cols
+        pts = [project(u, z) for z in zs]
+        for j, (a, b) in enumerate(zip(pts, pts[1:])):
+            c.line(*a, *b, width=1.2, v=0.4 / (1 + j * 0.12))
+    cx, cy = W / 2, H * 0.3                              # the reticle (theme.json "rings" turn round it)
+    c.ring(cx, cy, 150, width=2.5, v=0.9, glow=10)
+    c.ticks(cx, cy, 158, 72, 6, major=6, major_len=16, v=0.55)
+    for a in (0, 90, 180, 270):
+        r = math.radians(a)
+        c.line(cx + math.cos(r) * 70, cy + math.sin(r) * 70, cx + math.cos(r) * 125, cy + math.sin(r) * 125, width=2, v=0.8)
+    c.disc(cx, cy, 6, 0.9, hot=True)
+    bx, by = 140, H * 0.2                                # readouts on the left
+    for sx, sy, x, y in ((1, 1, bx, by), (-1, 1, bx + 420, by), (1, -1, bx, by + 300), (-1, -1, bx + 420, by + 300)):
+        c.bracket(x, y, 24, sx, sy, v=0.8)
+    for i in range(12):
+        y = by + 26 + i * 22
+        c.line(bx + 24, y, bx + 24 + rnd.randint(40, 360), y, width=5, v=0.3)
+    for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):  # screen corners
+        c.bracket(W / 2 - sx * (W / 2 - 40), H / 2 - sy * (H / 2 - 40), 60, sx, sy, v=0.6, width=2)
+    return c, (cx, hy)
+
+
 def lock_ring():
     c = Canvas(840, 840)
     core_rings(c, 420, 420, 1.75, bloom=False)
@@ -332,7 +378,7 @@ def cursor_shape(kind, x, y, w):
 
 def cursor_image(kind, size):
     """ARGB32 pixels (premultiplied, as Xcursor wants them) of one cursor at `size` px."""
-    w, n, dark, light = max(1.2, size / 16) / size, 4, (6, 11, 16), ACCENT
+    w, n, dark, light = max(1.2, size / 16) / size, 4, DARK, ACCENT
     out = array("I")
     for py in range(size):
         for px in range(size):
@@ -367,12 +413,12 @@ def xcursor(path, kind, hot):
         f.write(struct.pack("<4s3I", b"Xcur", 16, 0x10000, len(sizes)) + toc + b"".join(chunks))
 
 
-def cursors():
-    """Osprey-HUD cursor theme: the pointers people see most; the rest come from Bibata (index.theme)."""
-    base = os.path.join(OSPREY, "..", "icons", "Osprey-HUD")
+def cursors(dirname, name, theme):
+    """A HUD cursor theme: the pointers people see most; the rest come from Bibata (index.theme)."""
+    base = os.path.join(OSPREY, "..", "icons", dirname)
     os.makedirs(os.path.join(base, "cursors"), exist_ok=True)
     with open(os.path.join(base, "index.theme"), "w", newline="\n") as f:
-        f.write("[Icon Theme]\nName=Osprey HUD\nComment=Arc HUD pointers, drawn for Osprey\nInherits=Bibata-Modern-Classic\n")
+        f.write(f"[Icon Theme]\nName={name}\nComment={theme} pointers, drawn for Osprey\nInherits=Bibata-Modern-Classic\n")
     for kind, hot, names in (("arrow", (0.12, 0.06), ("left_ptr", "default", "arrow", "top_left_arrow")),
                              ("reticle", (0.5, 0.5), ("pointer", "hand2", "hand1", "pointing_hand")),
                              ("beam", (0.5, 0.5), ("text", "xterm", "ibeam")),
@@ -408,15 +454,33 @@ def tone(parts, path, volume=0.22):
     print(path)
 
 
-def main():
-    theme = os.path.join(OSPREY, "themes", "arc-hud")
-    for i, make in enumerate((wallpaper_core, wallpaper_horizon, wallpaper_schematic), 1):
-        c, focus = make()
-        png(os.path.join(theme, "wallpapers", f"{i}.png"), W, H, c.rows(focus))
-    lr = lock_ring()
-    png(os.path.join(theme, "lock-ring.png"), lr.w, lr.h, lr.rows((420, 420), alpha=True), alpha=True)
+THEMES = {
+    "arc-hud": dict(accent=(0x35, 0xd0, 0xff), bg_in=(0x0a, 0x1c, 0x2a), bg_out=(0x02, 0x05, 0x08), dark=(6, 11, 16),
+                    walls=(wallpaper_core, wallpaper_horizon, wallpaper_schematic),
+                    cursors=("Osprey-HUD", "Osprey HUD", "Arc HUD")),
+    "amber": dict(accent=(0xff, 0xb0, 0x00), bg_in=(0x1e, 0x12, 0x02), bg_out=(0x05, 0x03, 0x00), dark=(12, 8, 0),
+                  walls=(wallpaper_terrain, wallpaper_schematic, wallpaper_horizon),
+                  cursors=("Osprey-HUD-Amber", "Osprey HUD Amber", "Amber terminal")),
+}
+
+
+def use(t):
+    global ACCENT, BG_IN, BG_OUT, DARK
+    ACCENT, BG_IN, BG_OUT, DARK = t["accent"], t["bg_in"], t["bg_out"], t["dark"]
+
+
+def main(names):
+    for tid in names or THEMES:
+        t = THEMES[tid]
+        use(t)
+        theme = os.path.join(OSPREY, "themes", tid)
+        for i, make in enumerate(t["walls"], 1):
+            c, focus = make()
+            png(os.path.join(theme, "wallpapers", f"{i}.png"), W, H, c.rows(focus))
+        lr = lock_ring()
+        png(os.path.join(theme, "lock-ring.png"), lr.w, lr.h, lr.rows((420, 420), alpha=True), alpha=True)
+        cursors(*t["cursors"])
     png(os.path.join(OSPREY, "hud", "scanline.png"), 1, 3, scanline(), alpha=True)
-    cursors()
     snd = os.path.join(OSPREY, "sounds")
     tone([(0.05, 1400, 1700), (0.06, 2100, 2300)], os.path.join(snd, "open.wav"), 0.16)
     tone([(0.09, 880, 880), (0.16, 1320, 1320)], os.path.join(snd, "notify.wav"))
@@ -425,4 +489,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
