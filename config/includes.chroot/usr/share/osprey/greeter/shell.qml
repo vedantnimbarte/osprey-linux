@@ -196,7 +196,7 @@ ShellRoot {
                         verticalAlignment: TextInput.AlignVCenter
                         horizontalAlignment: TextInput.AlignHCenter
                         color: "white"
-                        font { family: "Inter"; pixelSize: 14 }
+                        font { family: root.font; pixelSize: 14 }
                         onTextChanged: root.otherName = text
                         onAccepted: pw.forceActiveFocus()
                         Text {
@@ -221,7 +221,7 @@ ShellRoot {
                         echoMode: TextInput.Password
                         passwordCharacter: "●"
                         color: root.ink
-                        font { family: "Inter"; pixelSize: 14 }
+                        font { family: root.font; pixelSize: 14 }
                         focus: win.primary
                         enabled: Greetd.state === GreetdState.Inactive
                         onAccepted: { root.login(text); text = "" }
@@ -245,7 +245,7 @@ ShellRoot {
                             required property var modelData
                             width: label.implicitWidth + 20; height: 22; radius: 11
                             color: root.session === modelData[0] ? Qt.rgba(1, 1, 1, 0.3) : Qt.rgba(1, 1, 1, 0.1)
-                            Text { id: label; anchors.centerIn: parent; text: modelData[1]; color: "white"; font { family: "Inter"; pixelSize: 11 } }
+                            Text { id: label; anchors.centerIn: parent; text: modelData[1]; color: "white"; font { family: root.font; pixelSize: 11 } }
                             MouseArea { anchors.fill: parent; onClicked: { root.session = modelData[0]; pw.forceActiveFocus() } }
                         }
                     }
@@ -255,7 +255,7 @@ ShellRoot {
                     visible: root.error !== ""
                     text: root.error
                     color: "#ffb4ab"
-                    font { family: "Inter"; pixelSize: 12 }
+                    font { family: root.font; pixelSize: 12 }
                 }
             }
 
