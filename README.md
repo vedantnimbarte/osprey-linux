@@ -3,7 +3,7 @@
 **A polished, mouse-first desktop on Debian 13**: menu bar, Dock, Search, Overview and one-click themes,
 built on Hyprland and fast on modest hardware.
 
-![Osprey switching between the Osprey Dark, Tokyo Night, Gruvbox, Nord, Rosé Pine and Osprey Light themes](docs/screenshots/themes.gif)
+![Osprey switching between the Osprey Dark, Tokyo Night, Arc HUD, Gruvbox, Amber Terminal, Nord, Rosé Pine and Osprey Light themes](docs/screenshots/themes.gif)
 
 **[Download and install](#install)** · [Features](#features) · [Build it yourself](#build-it-yourself) · [Everything in detail](#everything-in-detail)
 
@@ -46,13 +46,29 @@ the menu bar shows which desktop you're on: click it for a list of desktops.
 Wi-Fi, Bluetooth, Do Not Disturb, Night Light, tiling, screen recording, sound, display brightness, energy mode
 and what's playing, all one click from the menu bar.
 
+### Install apps
+
+![The App Store's Sets: Gaming, Creative, Office, Chat, Web development, Python and more, each with Get all](docs/screenshots/app-store.png)
+
+Sets install everything for one kind of use in one go: Gaming, Creative, Office, Chat, Web development, Python,
+Rust, Go, Java, Local AI and more. Or browse the catalog by category, remove what you don't use, make any website
+an app with its own window and Dock icon, or search all of Flathub. ⌥⌘A does the same from the keyboard.
+
 ### Themes
 
-The animation at the top shows six of them. Ten themes are built in: Osprey Dark, Osprey Light, Tokyo Night,
+The animation at the top shows eight of them. Ten themes are built in: Osprey Dark, Osprey Light, Tokyo Night,
 Catppuccin, Gruvbox, Nord, Rosé Pine, Everforest, and two sci-fi heads-up display looks, Arc HUD (cyan) and
 Amber Terminal (a retro spaceship computer), plus Auto
 (light by day, dark at night). A theme sets the colours, corners, gaps and blur of the whole desktop, colours the
 terminal, GTK apps, Neovim, btop, VS Code and Zed, and brings three wallpapers. Pick one in System Settings › Appearance, or with ⌃⇧⌘Space.
+
+![Arc HUD: cyan HUD panels, a telemetry menu bar, a ring clock, System Settings and btop](docs/screenshots/arc-hud.png)
+
+Arc HUD and Amber Terminal turn the whole desktop into a heads-up display: angled panel corners, a telemetry menu
+bar, a ring clock, a live wallpaper, HUD icons and cursor, and a matching lock and login screen. Choosing one plays
+a short intro; interface sounds are off until you turn them on.
+
+![Amber Terminal: amber monospace text, a wireframe landscape, Files and Neovim](docs/screenshots/amber.png)
 
 *Screenshots are from a QEMU virtual machine (software rendering) at 1920×1080.*
 
