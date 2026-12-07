@@ -18,7 +18,7 @@ files; never edit files under /usr/share/osprey (they're replaced on update).
 | Your apps' launchers | `~/.local/share/applications/*.desktop` | |
 
 ### settings.json keys
-- `theme`: a theme id from `osprey-theme list` (osprey-dark, osprey-light, tokyo-night, catppuccin, gruvbox, nord, rose-pine, everforest, arc-hud, or installed ones) | `auto` (Osprey Light 07:00–19:00); setting it applies it everywhere. `wallpaper`: a picture's full path (a theme sets its own when switched; `osprey-theme wallpaper next` cycles the theme's); `wallpaperRotate`: `off` | `15m` | `1h` | `1d`. Theme files: `/usr/share/osprey/themes/README.md`; `osprey-theme install URL` adds one
+- `theme`: a theme id from `osprey-theme list` (osprey-dark, osprey-light, tokyo-night, catppuccin, gruvbox, nord, rose-pine, everforest, arc-hud, amber, or installed ones) | `auto` (Osprey Light 07:00–19:00); setting it applies it everywhere. `wallpaper`: a picture's full path (a theme sets its own when switched; `osprey-theme wallpaper next` cycles the theme's); `wallpaperRotate`: `off` | `15m` | `1h` | `1d`. Theme files: `/usr/share/osprey/themes/README.md`; `osprey-theme install URL` adds one
 - `monitors`: `[{"output": "DP-1", "mode": "2560x1440@144", "position": "0x0", "scale": 1.25, "transform": 0}, {"output": "HDMI-A-1", "disabled": true}]` (empty: automatic)
 - `naturalScroll`, `tapToClick` (bool); `pointerSpeed` (-1..1); `repeatRate` (per s), `repeatDelay` (ms); `cmdKey`: `super` | `alt`
 - `nightShift`: `{"enabled": true, "mode": "schedule" | "always", "from": "21:00", "to": "07:00", "temp": 4000}`
@@ -30,7 +30,7 @@ files; never edit files under /usr/share/osprey (they're replaced on update).
 - `dictationModel` (`base`, `small`, …), `dictationLanguage` (`auto`, `en`, …)
 - `mcp` (bool, default true): agents get the `osprey` MCP server; `agentMemory` (`80%`, `""` = no limit), `agentCpu` (`50%` of all cores);
   `agentNetwork` for `--sandbox` sessions: `all` | `allowlist` (`~/.config/osprey/agent-allow.txt`) | `none`
-- `uiSounds` (bool): interface sounds with HUD themes (arc-hud). Accessibility: `reduceMotion` (bool: Hyprland and shell animations off), `zoom` (1 = off … 4: screen zoom around the pointer), `zoomKeys` (bool: zoom shortcuts on),
+- `uiSounds` (bool): interface sounds with HUD themes (arc-hud, amber). Accessibility: `reduceMotion` (bool: Hyprland and shell animations off), `zoom` (1 = off … 4: screen zoom around the pointer), `zoomKeys` (bool: zoom shortcuts on),
   `cursorSize` (24–96), `textScale` (1, 1.15, 1.3, 1.5; also GTK's text-scaling-factor), `increaseContrast` (bool; GTK HighContrast), `screenReader` (bool: Orca); Sticky Keys and Slow Keys are system-wide, not settings keys:
   `pkexec /usr/lib/osprey/settings-root sticky-keys on|off`, `slow-keys 200…1000|off` (keyd, `/etc/keyd/osprey-a11y.conf`)
 - `clock24` (bool, default false: 24-hour menu bar clock), `menuBarDate` (bool, default true: date in the menu bar)

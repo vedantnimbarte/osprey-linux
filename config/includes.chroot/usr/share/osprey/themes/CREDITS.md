@@ -7,7 +7,8 @@ theme's colours (`assets/grade-wallpaper.py`).
 
 The Osprey Dark and Osprey Light wallpapers (`/usr/share/osprey/wallpapers`) are drawn for Osprey (`assets/*.svg`).
 
-The Arc HUD wallpapers and lock-screen rings (`arc-hud/`) are drawn for Osprey by `assets/hud-assets.py`, which also
+The Arc HUD and Amber Terminal wallpapers and lock-screen rings (`arc-hud/`, `amber/`) are drawn for Osprey by
+`assets/hud-assets.py`, which also
 makes the interface sounds (`/usr/share/osprey/sounds`). Same licence as Osprey. Its fonts, Orbitron by The
 Orbitron Project Authors and Rajdhani by the Indian Type Foundry, are under the SIL Open Font License 1.1
 (`/usr/share/fonts/truetype/orbitron/OFL.txt`, `/usr/share/fonts/truetype/rajdhani/OFL.txt`).

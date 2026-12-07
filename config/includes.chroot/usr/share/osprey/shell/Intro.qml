@@ -27,7 +27,11 @@ PanelWindow {
     WlrLayershell.namespace: "osprey-intro"
 
     Component.onCompleted: if (Theme.hud) play()
-    Connections { target: Theme; function onHudChanged() { if (Theme.hud) intro.play() } }
+    Connections {           // turning HUD on, or going from one HUD theme to another
+        target: Theme
+        function onHudChanged() { if (Theme.hud) intro.play() }
+        function onThemeNameChanged() { if (Theme.hud) intro.play() }
+    }
     NumberAnimation { id: run; target: intro; property: "t"; from: 0; to: 1; duration: 1800; onFinished: intro.visible = false }
 
     Rectangle {
