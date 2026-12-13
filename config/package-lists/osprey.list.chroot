@@ -129,6 +129,7 @@ hyprlock
 hypridle
 quickshell
 qml6-module-qtquick-effects
+qml6-module-qt-labs-folderlistmodel
 qt6-svg-plugins
 qt6-wayland
 pipewire
