@@ -619,6 +619,7 @@ local ACTIONS = {
 	["a11y-zoom-in"] = function() osprey.zoom(0.5) end,
 	["a11y-zoom-out"] = function() osprey.zoom(-0.5) end,
 	["a11y-zoom-toggle"] = function() osprey.zoom(0) end,
+	osk = sh("osprey-osk toggle"),     -- does nothing while Accessibility › On-screen keyboard is off
 
 	-- the shell shows the volume/brightness HUD
 	["volume-up"] = sh("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
@@ -779,7 +780,7 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("hypridle -c " .. SHARE .. "/hypr/hypridle.conf")
 	if typing then hl.exec_cmd("osprey-input apply") end
 	-- Accessibility › On-screen keyboard: ready, hidden until the keyboard button in the menu bar.
-	if prefs.osk then hl.exec_cmd("wvkbd-mobintl -L 280 --hidden") end
+	if prefs.osk then hl.exec_cmd("osprey-osk --hidden") end
 	-- 2-in-1s and tablets: the built-in screen follows the accelerometer (exits at once without one).
 	hl.exec_cmd("osprey-autorotate")
 	-- Secure edition: a notice when USBGuard blocks a device you plug in (exits at once without USBGuard).

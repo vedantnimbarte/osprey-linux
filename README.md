@@ -291,7 +291,7 @@ hardware reboots normally.
   No Bounce Keys: neither keyd, libinput nor Hyprland 0.55 can ignore a key pressed again quickly. Larger text and increased contrast
   reach the shell, Osprey's apps and GTK apps, but not the installer and login screen, or Qt apps other than
   Osprey's. The on-screen keyboard (wvkbd) doesn't open by itself when a text field is focused: use its menu bar
-  button. Orca under Hyprland is untested.
+  button or ⌃⌘K. Orca under Hyprland is untested.
 - **Input methods**: Electron and Chromium apps (VS Code, Slack…) need `--enable-wayland-ime` to use them.
 - **Hibernate** isn't possible with Secure Boot on (the kernel's lockdown blocks it); System Settings says so.
 - **Thunderbolt**: docks that need authorising have no Settings page yet: `boltctl enroll --policy auto UUID`.

@@ -105,6 +105,7 @@ agent | SUPER + CTRL + A | Coding agent in the focused terminal's folder
 a11y-zoom-in | SUPER + ALT + equal | Zoom in | turn on in Accessibility > Zoom
 a11y-zoom-out | SUPER + ALT + minus | Zoom out | turn on in Accessibility > Zoom
 a11y-zoom-toggle | SUPER + ALT + 8 | Zoom on or off | turn on in Accessibility > Zoom
+osk | SUPER + CTRL + K | On-screen keyboard | show or hide it; turn on in Accessibility > On-screen keyboard
 
 [Media Keys]
 volume-up | XF86AudioRaiseVolume | Volume up
