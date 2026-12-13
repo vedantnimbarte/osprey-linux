@@ -187,7 +187,7 @@ Page {
     }
     Caption { visible: dev.error !== ""; text: dev.error; color: Theme.red }
 
-    // DevDomains {} — local .osprey domains and HTTPS, added by that change
+    DevDomains {}     // local .osprey domains and HTTPS (DevDomains.qml)
 
     // ---------------------------------------------------------------- ports
     Header { text: I18n.tr("Ports in Use") }
