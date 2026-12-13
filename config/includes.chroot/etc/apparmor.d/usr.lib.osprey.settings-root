@@ -51,6 +51,16 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
   # autologin
   /etc/greetd/config.toml rw,
 
+  # erase-all: Setup Assistant on (as after installing), erasing at the next start (osprey-erase-all.service), restart
+  /etc/sudoers.d/osprey-setup w,
+  /var/lib/osprey/ w,
+  /var/lib/osprey/{erase,setup}-pending w,
+  /usr/bin/sync ix,
+  dbus send bus=system peer=(name=org.freedesktop.login1),
+  # guest on/off: the mark that the guest account is Osprey's, and greetd's PAM file (the log-out hook)
+  /etc/osprey/guest rw,
+  /etc/pam.d/greetd rw,
+
   # firewall (osprey-helper-tools)
   /usr/{,s}bin/ufw Px -> osprey-ufw,
 

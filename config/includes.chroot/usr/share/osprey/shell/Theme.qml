@@ -64,6 +64,7 @@ Singleton {
     readonly property bool clock24: prefs.clock24 === true      // System Settings > Date & Time
     readonly property bool menuBarDate: prefs.menuBarDate !== false
     readonly property bool osk: prefs.osk      // Accessibility › On-screen keyboard
+    readonly property bool desktopFiles: prefs.desktopFiles    // Desktop & Dock: Desktop folder as icons
 
     // Change a setting (any JSON value) through osprey-settings, which keeps keys the shell doesn't know.
     function set(key, value) { Quickshell.execDetached(["osprey-settings", "set", key, JSON.stringify(value)]) }
@@ -153,6 +154,7 @@ Singleton {
             property var nightShift: ({})
             property var hotCorners: ({})
             property var widgets: ({})
+            property bool desktopFiles: true
             property bool clock24: false
             property bool menuBarDate: true
             property real textScale: 1

@@ -19,7 +19,7 @@ Singleton {
         shutdown: ["Are you sure you want to shut down your computer now?", "Shut Down"],
     })
 
-    function lock() { Theme.sound("lock"); Hypr.sh("pidof hyprlock || hyprlock -c " + Theme.share + "/hypr/hyprlock.conf") }
+    function lock() { Theme.sound("lock"); Hypr.sh("pgrep -xu \"$USER\" hyprlock || hyprlock -c " + Theme.share + "/hypr/hyprlock.conf") }
     function sleep() { lock(); Quickshell.execDetached(["systemctl", "suspend"]) }
     function hibernate() { lock(); Quickshell.execDetached(["systemctl", "hibernate"]) }
     // System Settings › Battery › Hibernate, once the restart that sets it up has happened.

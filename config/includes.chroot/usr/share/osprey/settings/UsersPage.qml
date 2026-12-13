@@ -5,7 +5,7 @@ import Quickshell.Io
 import "ui"
 
 // Users: the people with an account here (uid 1000+), administrators (the sudo group), adding and
-// deleting accounts, and automatic login (greetd). Changes go through settings-root.
+// deleting accounts, automatic login (greetd) and guests. Changes go through settings-root.
 Page {
     id: page
     title: I18n.tr("Users")
@@ -16,6 +16,9 @@ Page {
     property bool adding: false
     property var confirmDelete: null
     property bool keepHome: true
+    // Guests: Osprey's guest account (/etc/osprey/guest marks it) is the toggle below, not a person in the list.
+    property bool guest: false
+    Process { id: guestProbe; running: true; command: ["test", "-e", "/etc/osprey/guest"]; onExited: code => { page.guest = code === 0; page.parse() } }
 
     FileView { id: passwd; path: "/etc/passwd"; onLoaded: page.parse() }
     FileView { id: groups; path: "/etc/group"; onLoaded: page.parse() }
@@ -28,12 +31,13 @@ Page {
         const sudo = ((groups.text().split("\n").find(l => l.startsWith("sudo:")) ?? "").split(":")[3] ?? "").split(",")
         users = passwd.text().split("\n").map(l => l.split(":"))
             .filter(f => f.length >= 7 && Number(f[2]) >= 1000 && Number(f[2]) < 60000 && !/(nologin|false)$/.test(f[6]))
+            .filter(f => !(page.guest && f[0] === "guest"))
             .map(f => ({ name: f[0], full: f[4].split(",")[0] || f[0], admin: sudo.includes(f[0]) }))
     }
     Command {
         id: helper
         onDone: ok => {
-            passwd.reload(); groups.reload(); greetd.reload()
+            passwd.reload(); groups.reload(); greetd.reload(); guestProbe.running = true
             if (ok) page.adding = false
         }
     }
@@ -162,6 +166,17 @@ Page {
         }
     }
     Caption { text: I18n.tr("With automatic login, the keyring (saved Wi-Fi passwords and API keys) stays locked until you type your password.") }
+    Group {
+        SRow {
+            label: I18n.tr("Allow guests to log in")
+            detail: I18n.tr("Guests log in without a password and can't administer this computer. Everything a guest does is erased when they log out.")
+            Toggle {
+                checked: page.guest
+                enabled: !helper.running
+                onToggled: on => helper.root(["guest", on ? "on" : "off"])
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- network accounts (Secure edition)
     // Active Directory or FreeIPA through realmd and sssd: people sign in with their organisation's account

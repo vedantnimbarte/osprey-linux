@@ -11,7 +11,8 @@ local SHARE = "/usr/share/osprey"
 local IPC = "qs ipc -p " .. SHARE .. "/shell call "
 local TERMINAL = "osprey-terminal"     -- Ptyxis (or kitty, see osprey-terminal)
 local FILES = "osprey-files"
-local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
+-- pgrep -u: another account's lock screen (Switch User, another VT) mustn't stop this one locking.
+local LOCK = "pgrep -xu \"$USER\" hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 
 -- Current theme's window style (~/.config/osprey/theme.lua, written by osprey-theme; Osprey Dark until then).
 local look = { radius = 14, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
@@ -65,8 +66,11 @@ if type(prefs.monitors) == "table" then
 			if m.disabled then
 				hl.monitor({ output = m.output, disabled = true })
 			else
+				-- HDR is Hyprland's "hdr" colour mode, which needs 10-bit output; an ICC profile would override
+				-- it, so the profile only applies while HDR is off. vrr unset follows misc.vrr.
 				hl.monitor({ output = m.output, mode = m.mode or "preferred", position = m.position or "auto",
-				             scale = m.scale or "auto", transform = m.transform or 0, mirror = m.mirror })
+				             scale = m.scale or "auto", transform = m.transform or 0, mirror = m.mirror, vrr = m.vrr,
+				             cm = m.hdr and "hdr" or nil, bitdepth = m.hdr and 10 or nil, icc = not m.hdr and m.icc or nil })
 			end
 		end
 	end
@@ -608,6 +612,7 @@ local ACTIONS = {
 	capture = sh(IPC .. "capture toggle"),
 	["record-stop"] = sh("osprey-record stop"),
 	lock = sh(LOCK),
+	["switch-user"] = sh("osprey-session switch-user"),
 	logout = sh(IPC .. "session logout"),
 
 	ask = sh(IPC .. "spotlight ask"),
@@ -619,6 +624,7 @@ local ACTIONS = {
 	["a11y-zoom-in"] = function() osprey.zoom(0.5) end,
 	["a11y-zoom-out"] = function() osprey.zoom(-0.5) end,
 	["a11y-zoom-toggle"] = function() osprey.zoom(0) end,
+	osk = sh("osprey-osk toggle"),     -- does nothing while Accessibility › On-screen keyboard is off
 
 	-- the shell shows the volume/brightness HUD
 	["volume-up"] = sh("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
@@ -641,6 +647,7 @@ local OPTS = {
 	["volume-up"] = LOCKED, ["volume-down"] = LOCKED, mute = LOCKED, ["mic-mute"] = LOCKED,
 	["brightness-up"] = LOCKED, ["brightness-down"] = LOCKED,
 	["play-pause"] = { locked = true }, ["media-next"] = { locked = true }, ["media-prev"] = { locked = true },
+	["switch-user"] = { locked = true },   -- the lock screen has no buttons: from there, this is the way to log in as someone else
 }
 local ZOOM_KEYS = { ["a11y-zoom-in"] = true, ["a11y-zoom-out"] = true, ["a11y-zoom-toggle"] = true }
 
@@ -779,7 +786,7 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("hypridle -c " .. SHARE .. "/hypr/hypridle.conf")
 	if typing then hl.exec_cmd("osprey-input apply") end
 	-- Accessibility › On-screen keyboard: ready, hidden until the keyboard button in the menu bar.
-	if prefs.osk then hl.exec_cmd("wvkbd-mobintl -L 280 --hidden") end
+	if prefs.osk then hl.exec_cmd("osprey-osk --hidden") end
 	-- 2-in-1s and tablets: the built-in screen follows the accelerometer (exits at once without one).
 	hl.exec_cmd("osprey-autorotate")
 	-- Secure edition: a notice when USBGuard blocks a device you plug in (exits at once without USBGuard).

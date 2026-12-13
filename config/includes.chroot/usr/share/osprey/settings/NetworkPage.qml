@@ -11,7 +11,7 @@ Page {
     id: page
     title: I18n.tr("Network")
 
-    property var wired: []      // {device, state, connection, ip}
+    property var wired: []      // {device, state, uuid, connection, ip, metered}
     property var vpns: []       // {name, uuid, type, active}
     property var confirmDelete: null
     property var proxy: ({ mode: "none" })
@@ -25,19 +25,20 @@ Page {
     Process {
         id: probe
         running: true
-        command: ["sh", "-c", "nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device; echo @@; nmcli -t -f GENERAL.DEVICE,IP4.ADDRESS device show; echo @@; nmcli -t -f NAME,UUID,TYPE,ACTIVE connection show"]
+        command: ["sh", "-c", "export LC_ALL=C; nmcli -t -f DEVICE,TYPE,STATE,CON-UUID,CONNECTION device; echo @@; nmcli -t -f GENERAL.DEVICE,GENERAL.METERED,IP4.ADDRESS device show; echo @@; nmcli -t -f NAME,UUID,TYPE,ACTIVE connection show"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const [devs, addrs, conns] = text.split("@@\n").concat(["", ""])
-                const ip = {}
+                const ip = {}, metered = {}
                 let dev = ""
                 for (const l of addrs.split("\n")) {
                     const f = page.fields(l)
                     if (f[0] === "GENERAL.DEVICE") dev = f[1]
+                    else if (f[0] === "GENERAL.METERED") metered[dev] = f[1]
                     else if (f[0].startsWith("IP4.ADDRESS") && !ip[dev]) ip[dev] = (f[1] ?? "").replace(/\/\d+$/, "")
                 }
                 page.wired = devs.split("\n").map(page.fields).filter(f => f[1] === "ethernet")
-                                 .map(f => ({ device: f[0], state: f[2], connection: f[3], ip: ip[f[0]] ?? "" }))
+                                 .map(f => ({ device: f[0], state: f[2], uuid: f[3], connection: f[4], ip: ip[f[0]] ?? "", metered: metered[f[0]] ?? "" }))
                 page.vpns = conns.split("\n").map(page.fields).filter(f => f[2] === "vpn" || f[2] === "wireguard")
                                  .map(f => ({ name: f[0], uuid: f[1], type: f[2], active: f[3] === "yes" }))
             }
@@ -86,16 +87,34 @@ Page {
     Group {
         Repeater {
             model: page.wired
-            delegate: SRow {
+            delegate: ColumnLayout {
+                id: eth
                 required property var modelData
-                label: modelData.connection || "Ethernet"
-                icon: "network-wired-symbolic"
-                detail: modelData.device + " · " + (modelData.state === "connected" ? "Connected" + (modelData.ip ? " · " + modelData.ip : "")
-                                                   : modelData.state === "unavailable" ? "Cable unplugged" : modelData.state.replace(/ \(.*\)$/, ""))
-                Button {
-                    visible: modelData.state !== "unavailable"
-                    text: modelData.state === "connected" ? "Disconnect" : "Connect"
-                    onClicked: nm.run(["nmcli", "device", modelData.state === "connected" ? "disconnect" : "connect", modelData.device])
+                Layout.fillWidth: true
+                spacing: 0
+                SRow {
+                    label: eth.modelData.connection || "Ethernet"
+                    icon: "network-wired-symbolic"
+                    detail: eth.modelData.device + " · " + (eth.modelData.state === "connected" ? "Connected" + (eth.modelData.ip ? " · " + eth.modelData.ip : "")
+                                                       : eth.modelData.state === "unavailable" ? "Cable unplugged" : eth.modelData.state.replace(/ \(.*\)$/, ""))
+                    Button {
+                        visible: eth.modelData.state !== "unavailable"
+                        text: eth.modelData.state === "connected" ? "Disconnect" : "Connect"
+                        onClicked: nm.run(["nmcli", "device", eth.modelData.state === "connected" ? "disconnect" : "connect", eth.modelData.device])
+                    }
+                }
+                // The device's metered state: "yes"/"no" as set on the connection, "… (guessed)" when NetworkManager decided.
+                SRow {
+                    visible: eth.modelData.uuid !== ""
+                    label: I18n.tr("Limit data use")
+                    detail: eth.modelData.metered === "yes (guessed)" ? I18n.tr("On: detected as a metered connection, like a phone hotspot.")
+                                                                    : I18n.tr("Background updates and app downloads wait while this is on.")
+                    Toggle {
+                        checked: eth.modelData.metered.startsWith("yes")
+                        // Off: back to NetworkManager's guess, or "no" when its guess was what said yes.
+                        onToggled: on => nm.run(["nmcli", "connection", "modify", "uuid", eth.modelData.uuid, "connection.metered",
+                                                 on ? "yes" : eth.modelData.metered === "yes (guessed)" ? "no" : "unknown"])
+                    }
                 }
             }
         }

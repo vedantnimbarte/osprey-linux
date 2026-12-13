@@ -1,0 +1,30 @@
+#!/bin/bash
+# Erase everything the guest did (System Settings › Users › Allow guests to log in: settings-root guest on).
+# Runs as root when a guest session closes (pam_exec in /etc/pam.d/greetd: the login screen comes back only
+# afterwards) and at every start (osprey-guest-reset.service: after a crash or power cut the hook never ran).
+# Only Osprey's own guest account (/etc/osprey/guest), never a person's account that happens to be named guest.
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin    # pam_exec passes no PATH
+[ -e /etc/osprey/guest ] || exit 0
+[ "${PAM_USER:-guest}" = guest ] || exit 0  # the hook runs for every greetd session
+[ "$(getent passwd guest | cut -d: -f6)" = /home/guest ] || exit 0
+
+# What still runs as guest: apps left in the background and their service manager (user@.service). Not
+# loginctl terminate-user: greetd's root session worker, and this script with it, are in the session's scope.
+pkill -u guest
+for i in $(seq 50); do
+	pgrep -u guest >/dev/null || break
+	[ "$i" -lt 20 ] || pkill -KILL -u guest
+	sleep 0.1
+done
+
+rm -f /var/lib/systemd/linger/guest /var/spool/cron/crontabs/guest /var/mail/guest
+find /tmp /var/tmp /dev/shm -xdev -user guest -delete 2>/dev/null
+rm -rf --one-file-system /home/guest
+mkdir -p /home/guest                      # still there if something in it was another file system
+cp -a /etc/skel/. /home/guest/
+chown -hR guest:guest /home/guest
+chmod 700 /home/guest
+# A password or shell they set for themselves goes too: the next guest logs in without one.
+usermod -p '' -s /bin/bash guest
+exit 0

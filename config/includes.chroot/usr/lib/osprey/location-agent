@@ -1,0 +1,63 @@
+#!/usr/bin/python3
+"""Location Services' geoclue agent (osprey-location.service; System Settings > Privacy).
+geoclue gives apps a location only while the user has an agent running (geoclue.conf whitelists agents; with none,
+every request is refused after 5 s), so the switch starts and stops this. It allows every app: turning Location
+Services on is the consent, and Flatpak apps still ask through the portal. Stopped (SIGTERM), it first drops
+MaxAccuracyLevel to 0, so geoclue also stops the apps already getting a location, not only new requests.
+geoclue's demo agent can't do that, and asks with notifications; this one registers under its whitelisted name."""
+import signal
+
+from gi.repository import Gio, GLib
+
+PATH = "/org/freedesktop/GeoClue2/Agent"
+IFACE = "org.freedesktop.GeoClue2.Agent"
+EXACT = 8  # GClueAccuracyLevel
+XML = f"""<node><interface name="{IFACE}">
+  <method name="AuthorizeApp">
+    <arg name="desktop_id" type="s" direction="in"/><arg name="req_accuracy_level" type="u" direction="in"/>
+    <arg name="authorized" type="b" direction="out"/><arg name="allowed_accuracy_level" type="u" direction="out"/>
+  </method>
+  <property name="MaxAccuracyLevel" type="u" access="read"/>
+</interface></node>"""
+
+level = EXACT
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+loop = GLib.MainLoop()
+
+
+def on_call(conn, sender, path, iface, method, params, invocation):
+    _, wanted = params.unpack()
+    invocation.return_value(GLib.Variant("(bu)", (level > 0, min(wanted, level))))
+
+
+def on_get(conn, sender, path, iface, prop):
+    return GLib.Variant("u", level)
+
+
+def added(conn, result):
+    try:
+        conn.call_finish(result)
+    except GLib.Error as e:
+        print("geoclue didn't take the agent:", e.message, flush=True)
+
+
+def register(conn, name, owner):
+    # geoclue quits when idle and forgets its agents: add this one each time it starts.
+    conn.call("org.freedesktop.GeoClue2", "/org/freedesktop/GeoClue2/Manager", "org.freedesktop.GeoClue2.Manager",
+              "AddAgent", GLib.Variant("(s)", ("geoclue-demo-agent",)), None, Gio.DBusCallFlags.NONE, -1, None, added)
+
+
+def stop():
+    global level
+    level = 0
+    bus.emit_signal(None, PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                    GLib.Variant("(sa{sv}as)", (IFACE, {"MaxAccuracyLevel": GLib.Variant("u", 0)}, [])))
+    bus.flush_sync(None)
+    GLib.timeout_add(300, loop.quit)  # time for geoclue to read it while this agent is still there
+    return GLib.SOURCE_REMOVE
+
+
+bus.register_object(PATH, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], on_call, on_get, None)
+Gio.bus_watch_name_on_connection(bus, "org.freedesktop.GeoClue2", Gio.BusNameWatcherFlags.NONE, register, None)
+GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, stop)
+loop.run()

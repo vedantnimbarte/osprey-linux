@@ -3,7 +3,7 @@ const fs = require("fs")
 const path = require("path")
 const assert = require("assert")
 const src = fs.readFileSync(path.join(__dirname, "../config/includes.chroot/usr/share/osprey/shell/logic.js"), "utf8")
-const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, evaluate, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid, desktops, autoPlace, parseStats, nextAlarm, countdown, ago, parseOffset, zoneName }")()
+const L = new Function(src.replace(/^\.pragma library.*$/m, "") + "; return { score, calc, evaluate, grid, magnify, inSchedule, appOrder, parseEmoji, emojiFind, monthGrid, desktops, autoPlace, iconCell, untitledFolder, fileIcon, parseStats, nextAlarm, countdown, ago, parseOffset, zoneName }")()
 
 // calc
 assert.strictEqual(L.calc("2+2"), 4)
@@ -137,6 +137,20 @@ assert.deepStrictEqual(L.autoPlace([{ id: "a", w: 200, h: 200 }, { id: "b", w: 4
 const full = L.autoPlace([{ id: "a", w: 200, h: 300 }, { id: "b", w: 200, h: 300 }, { id: "c", w: 200, h: 300 }], 1000, 800, m)
 assert.deepStrictEqual(full.c, [570, 50], "third card doesn't fit under the dock: next column")
 assert.deepStrictEqual(L.autoPlace([], 1000, 800, m), {})
+
+// iconCell, untitledFolder, fileIcon: files on the desktop
+const cell = { left: 10, top: 40, bottom: 60, w: 100, h: 100 }     // 700 px high: 6 rows
+assert.deepStrictEqual(L.iconCell(0, 700, cell), [10, 40])
+assert.deepStrictEqual(L.iconCell(5, 700, cell), [10, 540], "last row")
+assert.deepStrictEqual(L.iconCell(6, 700, cell), [110, 40], "full column: next one to the right")
+assert.deepStrictEqual(L.iconCell(1, 50, cell), [110, 40], "no room: still one row")
+assert.strictEqual(L.untitledFolder([]), "untitled folder")
+assert.strictEqual(L.untitledFolder(["untitled folder", "untitled folder 2", "notes.txt"]), "untitled folder 3")
+assert.strictEqual(L.untitledFolder(["untitled folder 2"]), "untitled folder")
+assert.strictEqual(L.fileIcon("Report.PDF"), "application-pdf")
+assert.strictEqual(L.fileIcon("backup.tar.gz"), "package-x-generic")
+assert.strictEqual(L.fileIcon("README"), "text-x-generic")
+assert.strictEqual(L.fileIcon(".bashrc"), "text-x-generic")
 
 // parseStats
 const st = L.parseStats(["cpu  100 0 50 800 50 0 0 0 0 0", "MemTotal:  1000 kB", "MemAvailable:  250 kB",

@@ -5,6 +5,7 @@
 # snapshot first (snapper's apt hook). Atomic systems: the whole upgrade is prepared in the next system
 # (osprey-atomic update) when it holds a security fix, so nothing changes until a restart.
 set -u
+/usr/lib/osprey/metered && exit 0      # metered connection (phone hotspot…): wait for the next run
 apt-get -q update || exit 0
 [ -e /etc/osprey/no-auto-security ] && exit 0
 if grep -q atomic /etc/osprey/updates 2>/dev/null; then

@@ -39,6 +39,8 @@ systemd-zram-generator
 earlyoom
 network-manager
 network-manager-openvpn
+# Personal Hotspot (Settings › Wi-Fi): NetworkManager gives joining devices addresses with dnsmasq
+dnsmasq-base
 systemd-timesyncd
 ufw
 wpasupplicant
@@ -124,11 +126,14 @@ hyprland
 hyprland-guiutils
 xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk
+# Location Services (Privacy settings; off until turned on there)
+geoclue-2.0
 xwayland
 hyprlock
 hypridle
 quickshell
 qml6-module-qtquick-effects
+qml6-module-qt-labs-folderlistmodel
 qt6-svg-plugins
 qt6-wayland
 pipewire
@@ -206,6 +211,9 @@ python3-gi
 gir1.2-glib-2.0
 hyprsunset
 wf-recorder
+# Screen Sharing (Settings › Sharing): VNC server; openssl makes its encryption key
+wayvnc
+openssl
 btrbk
 rsync
 libglib2.0-bin

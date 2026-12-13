@@ -1,0 +1,156 @@
+#!/usr/bin/python3
+"""Erase All Content and Settings, second half (System Settings › About; `settings-root erase-all` is the first).
+Runs early at the next start (osprey-erase-all.service), before the login screen: nobody is logged in and
+nothing has the files open. The installed system and its apps stay. Deleted:
+  - every person's account (uid 1000-59999), and everything in /home (also folders kept from deleted accounts)
+  - their fingerprints, account pictures, cron jobs, mail and lingering user services
+  - the snapshots of /home, the backups' local snapshots (@btrbk), and the system snapshots except "Fresh install"
+  - older copies of the system (osprey-atomic cleanup: @prev, @rolled-back-*, @.before-rollback-*)
+  - saved Wi-Fi networks and VPNs, and the backup disk setting (the backups on that disk stay)
+Only while /var/lib/osprey/erase-pending and setup-pending both exist. Setup Assistant removes setup-pending when
+it makes the new account: a marker left after that (a failed run) is dropped, so that account is never erased.
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+MARK = "/var/lib/osprey/erase-pending"
+PENDING = "/var/lib/osprey/setup-pending"
+KEEP = "Fresh install"          # osprey-firstboot's snapshot of the system as installed, before any account
+TOP = "/run/osprey-erase"
+NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}\$?")    # safe as a path component; never . or ..
+LEFTOVERS = ["/var/lib/fprint", "/var/lib/AccountsService/users", "/var/lib/AccountsService/icons",
+             "/var/spool/cron/crontabs", "/var/mail", "/var/lib/systemd/linger"]   # + /NAME: what userdel leaves
+
+
+# ----------------------------------------------------------------- pure helpers (tested)
+
+def people(passwd):
+    """Names of people's accounts (uid 1000-59999, like settings-root) in /etc/passwd's text."""
+    out = []
+    for line in passwd.splitlines():
+        f = line.split(":")
+        if len(f) >= 7 and f[2].isdigit() and 1000 <= int(f[2]) < 60000:
+            out.append(f[0])
+    return out
+
+
+def snapshots(folder, keep=None):
+    """Numbers of the snapper snapshots in FOLDER (/.snapshots), except those described KEEP."""
+    out = []
+    for n in os.listdir(folder) if os.path.isdir(folder) else []:
+        if not n.isdigit() or int(n) == 0:
+            continue
+        try:
+            desc = ET.parse(os.path.join(folder, n, "info.xml")).getroot().findtext("description", "")
+        except (ET.ParseError, OSError):
+            desc = None         # unreadable: not the one to keep
+        if keep is None or desc != keep:
+            out.append(int(n))
+    return sorted(out)
+
+
+def mount_points(mountinfo):
+    """Mount points in /proc/self/mountinfo's text. (Not os.path.ismount: a Btrfs subvolume looks like a mount to it.)"""
+    return {re.sub(r"\\(\d{3})", lambda m: chr(int(m.group(1), 8)), line.split()[4])
+            for line in mountinfo.splitlines() if len(line.split()) > 4}
+
+
+def home_entries(home, mounts):
+    """What's in /home to delete: everything but snapper's .snapshots, lost+found and other disks mounted there."""
+    return [os.path.join(home, n) for n in sorted(os.listdir(home))
+            if n not in (".snapshots", "lost+found") and os.path.join(home, n) not in mounts]
+
+
+# ----------------------------------------------------------------- erasing
+
+failed = []
+
+
+def run(*cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        failed.append(f"{' '.join(cmd[:4])}: {(r.stderr or r.stdout).strip()[-300:]}")
+    return r.returncode == 0
+
+
+def fstype(path):
+    return subprocess.run(["findmnt", "-no", "FSTYPE", path], capture_output=True, text=True).stdout.strip()
+
+
+def erase_accounts():
+    with open("/etc/passwd") as f:
+        names = people(f.read())
+    for name in names:
+        if not NAME.fullmatch(name):
+            failed.append(f"account {name!r}: unusual name, left alone")
+            continue
+        print(f"erase-all: deleting the account {name}")
+        if run("userdel", name):
+            for d in LEFTOVERS:
+                run("rm", "-rf", "--one-file-system", "--", os.path.join(d, name))
+
+
+def erase_files():
+    # Snapshots first: they'd keep the files below.
+    if os.path.exists("/etc/snapper/configs/home"):
+        nums = snapshots("/home/.snapshots")
+        if nums:
+            run("snapper", "--no-dbus", "-c", "home", "delete", *map(str, nums))
+    if fstype("/home") == "btrfs":          # the backups' local snapshots sit at the top of /home's filesystem
+        dev = subprocess.run(["findmnt", "-no", "SOURCE", "/home"], capture_output=True, text=True).stdout
+        os.makedirs(TOP, exist_ok=True)
+        if run("mount", "-o", "subvolid=5", re.sub(r"\[.*", "", dev.strip()), TOP):
+            for s in sorted(glob.glob(TOP + "/@btrbk/*")):
+                run("btrfs", "subvolume", "delete", s)
+            run("umount", TOP)
+    if fstype("/") == "btrfs":
+        run("osprey-atomic", "cleanup", "--keep", "0")
+        if os.path.exists("/etc/snapper/configs/root"):
+            nums = snapshots("/.snapshots", keep=KEEP)
+            if nums:
+                run("snapper", "--no-dbus", "-c", "root", "delete", *map(str, nums))
+                run("update-grub")      # the boot menu's snapshot list (grub-btrfs)
+
+    # Never into another disk mounted in /home, or (--one-file-system) inside a home folder.
+    with open("/proc/self/mountinfo") as f:
+        mounts = mount_points(f.read())
+    for p in home_entries("/home", mounts):
+        print(f"erase-all: deleting {p}")
+        run("rm", "-rf", "--one-file-system", "--", p)
+    for p in glob.glob("/etc/NetworkManager/system-connections/*"):
+        run("rm", "-f", "--", p)
+    # /etc/osprey/guest: the guest account went with the others, so guests are off until turned on again.
+    for p in ("/etc/osprey/backup.json", "/var/lib/osprey/backup-status.json", "/var/lib/osprey/apps-queue",
+              "/etc/osprey/guest"):
+        run("rm", "-f", "--", p)
+
+
+def main():
+    if os.geteuid() != 0:
+        sys.exit("erase-all must run as root")
+    if not os.path.exists(MARK):
+        return 0
+    if not os.path.exists(PENDING):     # Setup Assistant already made a new account: never erase it
+        print("erase-all: setup is done; not erasing")
+        os.remove(MARK)
+        return 0
+    erase_accounts()
+    if failed:                          # fail closed: no files deleted while an account is left
+        print("erase-all: stopped, nothing else deleted:\n  " + "\n  ".join(failed), file=sys.stderr)
+        return 1
+    erase_files()
+    if failed:                          # tried again at the next start, while setup is still pending
+        print("erase-all: some things couldn't be deleted:\n  " + "\n  ".join(failed), file=sys.stderr)
+        return 1
+    os.remove(MARK)
+    os.sync()
+    print("erase-all: done")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -35,7 +35,7 @@ files; never edit files under /usr/share/osprey (they're replaced on update).
   `pkexec /usr/lib/osprey/settings-root sticky-keys on|off`, `slow-keys 200…1000|off` (keyd, `/etc/keyd/osprey-a11y.conf`)
 - `clock24` (bool, default false: 24-hour menu bar clock), `menuBarDate` (bool, default true: date in the menu bar)
 - `notifyApps`: `{"firefox-esr": {"name": "Firefox", "icon": "…", "allow": true, "banners": true, "sound": true}}` (apps are added as they notify)
-- `terminal`: `ptyxis` | `kitty` (osprey-terminal); `widgets`: desktop widgets (read by shell/Widgets.qml)
+- `terminal`: `ptyxis` | `kitty` (osprey-terminal); `widgets`: desktop widgets (read by shell/Widgets.qml); `desktopFiles` (bool, default true: the Desktop folder's files as icons on the desktop)
 - Root side of System Settings: `pkexec /usr/lib/osprey/settings-root` (charge limit, locale, users, autologin, ufw; see its header). Time zone and NTP: `timedatectl`; VPN: `nmcli`; proxy: `gsettings org.gnome.system.proxy`; default apps: `xdg-mime` / `xdg-settings`
 
 ## Your MCP tools (osprey-mcp)

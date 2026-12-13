@@ -223,6 +223,40 @@ function autoPlace(items, W, H, m) {
     return out
 }
 
+// ------------------------------------------------------------------------------------------ files on the desktop
+
+// Where desktop icon I goes: columns filled top to bottom from the top left (widgets take the top right).
+// m: { left, top, bottom, w, h } (w × h: one cell). -> [x, y]
+function iconCell(i, H, m) {
+    const rows = Math.max(1, Math.floor((H - m.top - m.bottom) / m.h))
+    return [m.left + Math.floor(i / rows) * m.w, m.top + (i % rows) * m.h]
+}
+
+// A new folder's name that isn't among NAMES: "untitled folder", then "untitled folder 2"… (as Files does).
+function untitledFolder(names) {
+    let name = "untitled folder", n = 2
+    while (names.includes(name)) name = "untitled folder " + n++
+    return name
+}
+
+// A file's icon from its extension: the shell has no MIME database (Files asks GIO). Icon theme names.
+function fileIcon(name) {
+    const ext = (/\.([^.]+)$/.exec(name) || ["", ""])[1].toLowerCase()
+    const kinds = [
+        ["image-x-generic", "png jpg jpeg gif webp svg bmp tif tiff heic avif"],
+        ["video-x-generic", "mp4 mkv webm mov avi m4v"],
+        ["audio-x-generic", "mp3 flac ogg opus wav m4a aac"],
+        ["application-pdf", "pdf"],
+        ["package-x-generic", "zip tar gz tgz bz2 xz zst 7z rar deb"],
+        ["x-office-document", "doc docx odt rtf"],
+        ["x-office-spreadsheet", "xls xlsx ods csv"],
+        ["x-office-presentation", "ppt pptx odp"],
+        ["text-x-script", "sh py js"]
+    ]
+    const k = kinds.find(k => ext && k[1].split(" ").includes(ext))
+    return k ? k[0] : "text-x-generic"
+}
+
 // System monitor sample (WidgetData's probe): "cpu ..." from /proc/stat, Mem lines from /proc/meminfo,
 // "net RX TX" per interface, "disk SIZE_KB USED_KB". -> { cpu: [total, idle], mem: [total, available] (bytes),
 // net: [rx, tx] (bytes, all interfaces but lo), disk: [used, size] (bytes) }

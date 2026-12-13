@@ -151,7 +151,7 @@ docs/screenshots/         README images (taken in the VM: test-vm.ps1 -Boot -Hea
 tests/logic.test.js       node tests for the shell's search/calculator/layout logic
 tests/test_install_engine.py  python tests for the installer's disk logic (gaps, layouts, fstab, plan checks)
 tests/test_voice.py       python tests for voice-command parsing (osprey-voice)
-tests/test_*.py           more python tests: theme, backup restore, clipboard, Activity Monitor, Disk Utility, Files
+tests/test_*.py           more python tests: theme, backup restore, clipboard, Activity Monitor, Disk Utility, Files, reset
 tests/smoke-vm.sh         boots an ISO headless in QEMU and checks the screen isn't blank (CI)
 tools/apt-key.sh          makes the apt signing key (once); tools/i18n.py: translation template and checks
 docs/hardware.md          computers Osprey runs on (from `osprey-hwtest` reports); docs/release-checklist.md
@@ -291,7 +291,7 @@ hardware reboots normally.
   No Bounce Keys: neither keyd, libinput nor Hyprland 0.55 can ignore a key pressed again quickly. Larger text and increased contrast
   reach the shell, Osprey's apps and GTK apps, but not the installer and login screen, or Qt apps other than
   Osprey's. The on-screen keyboard (wvkbd) doesn't open by itself when a text field is focused: use its menu bar
-  button. Orca under Hyprland is untested.
+  button or ⌃⌘K. Orca under Hyprland is untested.
 - **Input methods**: Electron and Chromium apps (VS Code, Slack…) need `--enable-wayland-ime` to use them.
 - **Hibernate** isn't possible with Secure Boot on (the kernel's lockdown blocks it); System Settings says so.
 - **Thunderbolt**: docks that need authorising have no Settings page yet: `boltctl enroll --policy auto UUID`.

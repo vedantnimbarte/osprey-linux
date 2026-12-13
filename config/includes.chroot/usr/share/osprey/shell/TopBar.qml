@@ -161,6 +161,34 @@ PanelWindow {
             onClicked: Recorder.stop()
         }
 
+        // An app is using the microphone (orange dot), camera (green) or screen (purple), like macOS.
+        // Click: which apps. Osprey's own recorder (wf-recorder) has the Recording button above instead.
+        BarButton {
+            id: privacyButton
+            readonly property var mic: Privacy.mic.filter(a => !(Recorder.active && a.binary === "wf-recorder"))
+            readonly property var uses: [[mic, "#ff9f0a", I18n.tr("Microphone")], [Privacy.camera, "#30d158", I18n.tr("Camera")],
+                                         [Privacy.screen, "#bf5af2", I18n.tr("Screen")]].filter(u => u[0].length > 0)
+            function items() {
+                const settings = () => Quickshell.execDetached(["osprey-settings", "privacy"])
+                return uses.reduce((out, u) => out.concat(u[0].map(a => ({ text: a.name, hint: u[2], action: settings }))), [])
+                           .concat([{ sep: true }, { text: I18n.tr("Privacy Settings…"), action: settings }])
+            }
+            visible: uses.length > 0
+            highlighted: bar.open === "privacy"
+            implicitWidth: dots.implicitWidth + 16
+            onClicked: bar.toggle("privacy", privacyButton, items())
+            onEntered: bar.hoverSwitch("privacy", privacyButton, items())
+            Row {
+                id: dots
+                anchors.centerIn: parent
+                spacing: 4
+                Repeater {
+                    model: privacyButton.uses
+                    Rectangle { required property var modelData; width: 8; height: 8; radius: 4; color: modelData[1] }
+                }
+            }
+        }
+
         // Do Not Disturb.
         BarButton {
             visible: Notifs.dnd
@@ -169,12 +197,12 @@ PanelWindow {
             onClicked: Quickshell.execDetached(["osprey-settings", "focus"])
         }
 
-        // Accessibility › On-screen keyboard: show or hide it (wvkbd toggles on SIGRTMIN; starts it if it quit).
+        // Accessibility › On-screen keyboard: show or hide it (starts it if it quit).
         BarButton {
             visible: Theme.osk
             icon: Quickshell.iconPath("input-keyboard-symbolic", true)
             iconSize: 15
-            onClicked: Quickshell.execDetached(["sh", "-c", "pkill -RTMIN -x wvkbd-mobintl || exec wvkbd-mobintl -L 280"])
+            onClicked: Quickshell.execDetached(["osprey-osk", "toggle"])
         }
 
         // App indicators (status notifier tray).

@@ -625,6 +625,9 @@ def apply():
     ptyxis(t)
     vscode(t)
     zed(t)
+    # The on-screen keyboard takes its colours at start (osprey-osk): restart it, hidden, in the new ones.
+    if previous != t["id"]:
+        run("sh", "-c", "pkill -x wvkbd-mobintl && { setsid osprey-osk --hidden & }")
 
     # A new theme brings its wallpaper, unless you chose your own picture.
     wall = prefs.get("wallpaper")

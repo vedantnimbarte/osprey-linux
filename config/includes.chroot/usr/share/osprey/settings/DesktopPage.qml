@@ -12,6 +12,15 @@ Page {
                                           ["lock", "Lock Screen"], ["desktop", "Show Desktop"]]
     function corner(k) { return (Theme.prefs.hotCorners ?? {})[k] ?? "" }
 
+    Header { text: I18n.tr("Desktop") }
+    Group {
+        SRow {
+            label: I18n.tr("Show files on the desktop")
+            detail: I18n.tr("What's in your Desktop folder appears as icons on the main screen.")
+            Toggle { checked: Theme.prefs.desktopFiles; onToggled: on => Theme.set("desktopFiles", on) }
+        }
+    }
+
     Header { text: I18n.tr("Dock") }
     Group {
         SRow {

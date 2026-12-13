@@ -60,6 +60,11 @@ dpkg-divert --quiet --local --rename --divert /usr/share/osprey/org.freedesktop.
 mkdir -p /usr/share/dbus-1/services
 cp /usr/share/osprey/files/org.freedesktop.FileManager1.service /usr/share/dbus-1/services/
 
+# Location Services are off until turned on in Privacy settings (osprey-location.service). geoclue's demo agent
+# would start at every login and give apps a location regardless, so its login item moves aside.
+dpkg-divert --quiet --local --rename --divert /usr/share/osprey/geoclue-demo-agent.desktop.autostart \
+	--add /etc/xdg/autostart/geoclue-demo-agent.desktop
+
 rename_apps
 
 # The read-only system was an fstab line for /usr, which Debian's initramfs tried to mount and couldn't, so the

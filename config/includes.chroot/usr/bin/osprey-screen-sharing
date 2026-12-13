@@ -1,0 +1,53 @@
+#!/bin/bash
+# Screen Sharing (System Settings > Sharing): wayvnc in your desktop session on port 5900, so a VNC app on
+# another computer can see and control this one after signing in with your account name and a password.
+#   osprey-screen-sharing status     on|off, password|nopassword, account name, computer name, IPv4 addresses
+#   osprey-screen-sharing password   the password comes on stdin (one line), never on the command line
+#   osprey-screen-sharing on|off     start it (and at every login) or stop it
+#   osprey-screen-sharing serve      what osprey-screen-sharing.service runs
+# The firewall side (5900/tcp) is System Settings' root helper: settings-root fw-allow / fw-delete.
+set -euo pipefail
+DIR=${XDG_CONFIG_HOME:-$HOME/.config}/wayvnc
+UNIT=osprey-screen-sharing.service
+die() { echo "$*" >&2; exit 1; }
+
+case "${1:-}" in
+status)
+	if systemctl --user is-active -q "$UNIT"; then echo on; else echo off; fi
+	if grep -q '^password=' "$DIR/config" 2>/dev/null; then echo password; else echo nopassword; fi
+	id -un
+	hostname
+	ip -4 -o addr show scope global 2>/dev/null | awk '{ sub("/.*", "", $4); print $4 }' ;;
+password)
+	IFS= read -r pw || true
+	[ ${#pw} -ge 8 ] || die "Use at least 8 characters."
+	# wayvnc's config trims spaces around values.
+	[[ $pw =~ ^[^[:space:]](.*[^[:space:]])?$ ]] || die "The password can't start or end with a space."
+	mkdir -p "$DIR"
+	chmod 700 "$DIR"
+	# RSA-AES encrypts the connection with this key, made once. wayvnc reads only PKCS#1 ("RSA PRIVATE KEY").
+	[ -s "$DIR/rsa_key.pem" ] || (umask 077 && openssl genrsa -traditional -out "$DIR/rsa_key.pem" 3072 2>/dev/null)
+	tmp=$(mktemp "$DIR/.config.XXXXXX")       # mode 600: the password is in it
+	cat > "$tmp" <<-EOF
+		# Written by System Settings > Sharing (osprey-screen-sharing); changes here are replaced.
+		address=0.0.0.0
+		port=5900
+		enable_auth=true
+		username=$(id -un)
+		password=$pw
+		rsa_private_key_file=$DIR/rsa_key.pem
+	EOF
+	mv -f "$tmp" "$DIR/config"
+	systemctl --user try-restart "$UNIT" 2>/dev/null || true ;;
+on)
+	grep -q '^password=' "$DIR/config" 2>/dev/null || die "Set a password first."
+	systemctl --user enable --now "$UNIT" ;;
+off)
+	systemctl --user disable --now "$UNIT" ;;
+serve)
+	# wayvnc shares one display: the main one (Hyprland's first), else whichever wayvnc picks.
+	out=$(hyprctl monitors -j 2>/dev/null | jq -r 'min_by(.id).name // empty' 2>/dev/null || true)
+	exec wayvnc --render-cursor ${out:+-o "$out"} ;;
+*)
+	die "usage: osprey-screen-sharing status|password|on|off" ;;
+esac

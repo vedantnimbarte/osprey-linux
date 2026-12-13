@@ -1,0 +1,11 @@
+# Switch User's login screen (osprey-greeter@.service, which picks the VT with --vt): the same greeter as
+# /etc/greetd/config.toml, told that it's the extra one, and never an automatic login.
+[terminal]
+vt = 8
+
+[general]
+runfile = "/run/osprey-greeter-switch.run"
+
+[default_session]
+command = "env OSPREY_GREETER_SWITCH=1 systemd-cat -t osprey-greeter Hyprland -c /usr/share/osprey/greeter/hyprland.lua"
+user = "_greetd"
