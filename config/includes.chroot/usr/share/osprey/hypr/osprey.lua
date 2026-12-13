@@ -65,8 +65,11 @@ if type(prefs.monitors) == "table" then
 			if m.disabled then
 				hl.monitor({ output = m.output, disabled = true })
 			else
+				-- HDR is Hyprland's "hdr" colour mode, which needs 10-bit output; an ICC profile would override
+				-- it, so the profile only applies while HDR is off. vrr unset follows misc.vrr.
 				hl.monitor({ output = m.output, mode = m.mode or "preferred", position = m.position or "auto",
-				             scale = m.scale or "auto", transform = m.transform or 0, mirror = m.mirror })
+				             scale = m.scale or "auto", transform = m.transform or 0, mirror = m.mirror, vrr = m.vrr,
+				             cm = m.hdr and "hdr" or nil, bitdepth = m.hdr and 10 or nil, icc = not m.hdr and m.icc or nil })
 			end
 		end
 	end
