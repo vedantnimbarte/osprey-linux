@@ -151,7 +151,7 @@ docs/screenshots/         README images (taken in the VM: test-vm.ps1 -Boot -Hea
 tests/logic.test.js       node tests for the shell's search/calculator/layout logic
 tests/test_install_engine.py  python tests for the installer's disk logic (gaps, layouts, fstab, plan checks)
 tests/test_voice.py       python tests for voice-command parsing (osprey-voice)
-tests/test_*.py           more python tests: theme, backup restore, clipboard, Activity Monitor, Disk Utility, Files
+tests/test_*.py           more python tests: theme, backup restore, clipboard, Activity Monitor, Disk Utility, Files, reset
 tests/smoke-vm.sh         boots an ISO headless in QEMU and checks the screen isn't blank (CI)
 tools/apt-key.sh          makes the apt signing key (once); tools/i18n.py: translation template and checks
 docs/hardware.md          computers Osprey runs on (from `osprey-hwtest` reports); docs/release-checklist.md

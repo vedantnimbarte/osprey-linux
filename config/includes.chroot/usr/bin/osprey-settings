@@ -5,19 +5,25 @@
   osprey-settings set KEY VALUE     change a setting; VALUE is JSON (true, 40, {"enabled": true}) or text
                                   (set theme NAME applies it everywhere, see osprey-theme)
   osprey-settings keyboard LAYOUT [VARIANT]   keyboard layout for the whole computer (asks for the password)
+  osprey-settings reset             Osprey's settings back to the defaults: ~/.config/osprey moves to
+                                  ~/.config/osprey-backup-DATE (printed), then the shell restarts
 Settings live in ~/.config/osprey/settings.json; the shell picks changes up by itself. The Hyprland
 side (~/.config/osprey/settings.lua) is regenerated from it, and Hyprland reloads when a key it uses changes."""
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 
 HOME = os.path.expanduser("~")
 DIR = os.path.join(HOME, ".config", "osprey")
 JSON_PATH = os.path.join(DIR, "settings.json")
 LUA_PATH = os.path.join(DIR, "settings.lua")
 APP = "/usr/share/osprey/settings"
+SHELL = "/usr/share/osprey/shell"
+SKEL = "/etc/skel/.config/osprey"
 # Keys osprey.lua reads; changing one reloads Hyprland.
 HYPR_KEYS = {"windows", "cmdKey", "naturalScroll", "tapToClick", "pointerSpeed", "repeatRate", "repeatDelay", "monitors",
              "reduceMotion", "zoom", "cursorSize", "zoomKeys", "shortcuts", "inputMethods",
@@ -94,6 +100,32 @@ def reload_hyprland():
         subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def reset():
+    """System Settings › About › Reset All Settings, for this account. Moved, not deleted: copy files back from the
+    backup to undo. Files, apps and settings stored elsewhere (GTK, apps' own) stay."""
+    backup = ""
+    if os.path.lexists(DIR):
+        backup = DIR + "-backup-" + time.strftime("%Y%m%d-%H%M%S")
+        os.rename(DIR, backup)
+    if os.path.isdir(SKEL):         # a new account's defaults (the dock's apps)
+        shutil.copytree(SKEL, DIR)
+    os.makedirs(DIR, exist_ok=True)
+    # The default theme's colours for the shell, Hyprland, the lock screen and apps (GTK, terminals, editors).
+    subprocess.run(["osprey-theme", "apply"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        reload_hyprland()
+        # The shell's file watchers followed the old files into the backup: start it again (as osprey.lua does).
+        subprocess.run(["pkill", "-xf", "qs -p " + SHELL])
+        for _ in range(30):
+            if subprocess.run(["pgrep", "-xf", "qs -p " + SHELL], stdout=subprocess.DEVNULL).returncode != 0:
+                break
+            time.sleep(0.1)
+        subprocess.Popen(["nice", "-n", "-5", "qs", "-p", SHELL], start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print(backup)
+    return 0
+
+
 PAGES = {"wifi": "wifi", "wi-fi": "wifi", "network": "network", "vpn": "network", "proxy": "network", "ethernet": "network",
          "wired": "network", "bluetooth": "bluetooth", "phone": "phone",
          "internet": "internet", "online": "internet", "google": "internet", "nextcloud": "internet", "caldav": "internet",
@@ -156,6 +188,8 @@ def main(argv):
         if argv[2] in HYPR_KEYS:
             reload_hyprland()
         return 0
+    if cmd == "reset":
+        return reset()
     if cmd == "keyboard":
         if len(argv) < 3 or not re.fullmatch(r"[a-z]{2,3}(\([a-z0-9_]+\))?", argv[2]):
             print("usage: osprey-settings keyboard LAYOUT [VARIANT]   e.g. us, de, fr dvorak", file=sys.stderr)

@@ -1,0 +1,19 @@
+[Unit]
+Description=Erase all content and settings (System Settings › About › Reset)
+# Turned on by settings-root erase-all. Before anyone can log in (and before lingering user services, Wi-Fi and
+# the boot snapshot): nothing has the files open, and no new snapshot keeps them.
+ConditionPathExists=/var/lib/osprey/erase-pending
+ConditionPathExists=!/run/live
+ConditionPathExists=!/run/osprey-snapshot-boot
+After=local-fs.target
+Before=systemd-logind.service systemd-user-sessions.service greetd.service display-manager.service NetworkManager.service snapper-boot.service
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/bin/plymouth display-message "--text=Erasing this computer…"
+ExecStart=/usr/lib/osprey/erase-all
+# Deleting large home folders takes a while: never cut it short.
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target
