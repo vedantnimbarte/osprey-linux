@@ -18,7 +18,7 @@ for world-writable and unowned files). It writes `/var/lib/osprey/compliance/<da
 every rule, why it matters, what was found, how to fix it) and `.xml` (XCCDF results, for tools such as
 `oscap xccdf generate fix` or a central dashboard), readable by administrators (the `sudo` group). It prints
 the counts: **pass**, **fail** (a finding to fix or to accept and document), **notapplicable** (the rule
-doesn't apply here, e.g. sshd rules with no SSH server). Failing rules don't make the command fail.
+doesn't apply here, e.g. rules for a service that isn't installed). Failing rules don't make the command fail.
 
 ## The baseline: ANSSI BP-028, intermediary
 

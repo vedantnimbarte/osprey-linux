@@ -20,7 +20,8 @@ CATEGORIES = {"Apps", "Editors & Terminals", "Gaming", "Media & Creative", "Prod
               "Development", "AI", "GPU", "Languages"}
 CUSTOM = {"steam", "dev-tools", "mise", "node", "uv", "docker", "lazydocker", "db-postgres", "db-mysql", "db-redis",
           "db-mongodb", "claude-code", "codex", "gemini-cli", "opencode", "ollama", "lmstudio", "dictation",
-          "semantic-search", "cuda", "nvidia-container", "rocm", "tailscale"}
+          "semantic-search", "cuda", "nvidia-container", "rocm", "tailscale", "chezmoi", "nerd-font",
+          "flutter", "azure-cli"}
 for i in items:
     assert {"id", "name", "detail", "icon", "category"} <= set(i), i
     assert i["category"] in CATEGORIES, i
@@ -54,9 +55,20 @@ for name, body in STUBS.items():
         f.write("#!/bin/bash\n" + body + "\n")
     os.chmod(os.path.join(stubs, name), 0o755)
 
+# The machine's own commands, minus the tools osprey-get takes as "installed" when it finds them
+# (CI runners have docker, uv, az…), so the results don't depend on where the test runs.
+HOST_TOOLS = {"docker", "uv", "az", "lazydocker", "codex", "gemini", "opencode", "whisper-ctranslate2", "nvcc",
+              "nvidia-ctk", "rocminfo", "tailscale", "chezmoi", "starship", "zsh", "fish", "distrobox"}
+hostbin = os.path.join(home, "hostbin")
+os.makedirs(hostbin)
+for d in ("/bin", "/usr/bin"):
+    for name in os.listdir(d):
+        if name not in HOST_TOOLS and not os.path.lexists(os.path.join(hostbin, name)):
+            os.symlink(os.path.join(d, name), os.path.join(hostbin, name))
+
 
 def get(*args, debs="", flatpaks="", mise=""):
-    env = dict(os.environ, HOME=home, PATH=stubs + ":/usr/bin:/bin", CALLS=calls, FAKE_DEBS=debs,
+    env = dict(os.environ, HOME=home, PATH=stubs + ":" + hostbin, CALLS=calls, FAKE_DEBS=debs,
                OSPREY_CATALOG=CATALOG, OSPREY_SETS=SETS,
                FAKE_FLATPAKS=flatpaks, FAKE_MISE=mise, DBUS_SESSION_BUS_ADDRESS="x")
     env.pop("XDG_CACHE_HOME", None)
@@ -86,6 +98,10 @@ assert [x["id"] for x in s] == [x["id"] for x in sets] and "Steam" in s[0]["name
 # A web app needs Chromium first; tools from mise need mise.
 assert get("plan", "web-gmail").stdout.split() == ["chromium", "web-gmail"]
 assert get("plan", "rust").stdout.split() == ["rust"]          # mise (the stub) is there already
+# Any tool from mise needs mise, kind needs Docker too, the Azure CLI comes with uv.
+assert get("plan", "helm").stdout.split() == ["helm"]
+assert get("plan", "kind").stdout.split() == ["docker", "kind"]
+assert get("plan", "azure-cli").stdout.split() == ["uv", "azure-cli"]
 
 # Your own web app: a launcher with the address quoted and the window class Chromium gives it.
 r = get("webapp", "My Mail", "https://mail.example.com/inbox", debs="chromium")
@@ -110,9 +126,15 @@ assert "pkexec /usr/lib/osprey/osprey-get-root remove vlc" in called()
 r = get("remove", "node", mise="node")
 assert r.returncode == 4 and "Claude Code" in r.stderr, (r.returncode, r.stderr)
 assert get("remove", "no-such-thing").returncode == 2
+# Removing mise is refused while a tool from it (here kubectl) is installed.
+r = get("remove", "mise", mise="kubectl")
+assert r.returncode == 4 and "kubectl" in r.stderr, (r.returncode, r.stderr)
 
 # Installing a data-only entry: its system part through the root helper.
 called()
 assert get("install", "obs").returncode == 0
 assert "pkexec /usr/lib/osprey/osprey-get-root obs" in called()
+# A shell's root part makes it the login shell; removing it goes through the root helper too (back to bash).
+assert get("install", "zsh").returncode == 0 and "osprey-get-root zsh" in called()
+assert get("remove", "zsh", debs="zsh").returncode == 0 and "osprey-get-root remove zsh" in called()
 print("osprey-get: all checks passed")

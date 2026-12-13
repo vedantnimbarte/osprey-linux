@@ -42,8 +42,8 @@ if [ ! -e /var/lib/osprey/firewall-default ] && command -v ufw >/dev/null; then
 	log "turning on the firewall"
 	ufw default deny incoming >/dev/null && ufw default allow outgoing >/dev/null && ufw --force enable >/dev/null &&
 		touch /var/lib/osprey/firewall-default || ok=0
-	# Only test images (build.sh --dev) ship an SSH server: keep it reachable, since that's what it's there for.
-	[ -x /usr/sbin/sshd ] && ufw allow 22/tcp >/dev/null
+	# Remote Login is on only in test images (build.sh --dev): keep SSH reachable there, since that's what it's for.
+	[ -e /etc/osprey/remote-login ] && ufw allow 22/tcp >/dev/null
 fi
 
 # NVIDIA: let nvidia-detect pick the driver series that supports this card.

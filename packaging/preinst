@@ -1,0 +1,10 @@
+#!/bin/sh
+# osprey-desktop's preinst. From the version that adds Remote Login (Settings › Sharing), sshd starts only while
+# /etc/osprey/remote-login exists (etc/systemd/system/ssh.service.d/osprey.conf). On the update that brings that
+# file, an SSH server someone already runs (installed by them, or a --dev build's) is marked on, so it stays on.
+set -e
+if [ "$1" = upgrade ] && [ ! -e /etc/systemd/system/ssh.service.d/osprey.conf ] &&
+	{ systemctl is-enabled --quiet ssh.service || systemctl is-enabled --quiet ssh.socket; } 2>/dev/null; then
+	mkdir -p /etc/osprey
+	touch /etc/osprey/remote-login
+fi

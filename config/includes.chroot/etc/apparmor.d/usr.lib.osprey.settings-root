@@ -15,7 +15,7 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
   capability sys_admin,          # mount, swapon, btrfs
 
   /usr/lib/osprey/settings-root r,
-  /usr/bin/osprey-policy rix,       # get autoLogin
+  /usr/bin/osprey-policy rix,       # get autoLogin, remoteLogin
   /etc/osprey/{,**} r,
   /etc/osprey/ w,
   /etc/osprey/{charge-limit,no-auto-security,tpm-unlock} rw,
@@ -64,6 +64,10 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
   # firewall (osprey-helper-tools)
   /usr/{,s}bin/ufw Px -> osprey-ufw,
 
+  # remote-login: the mark ssh.service needs to start; remote-passwords: the keys-only drop-in (sshd reloads)
+  /etc/osprey/remote-login rw,
+  /etc/ssh/sshd_config.d/osprey-keys-only.conf rw,
+
   # usb-allow, usb-block (Secure edition): usbguard talks to usbguard-daemon over libqb IPC
   /usr/bin/usbguard ix,
   /etc/usbguard/{,**} r,
@@ -100,9 +104,25 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
   /usr/sbin/update-initramfs PUx,
   /usr/sbin/update-grub PUx,
 
+  # developer-mode: its sysctl file, then sysctl --system for three keys (ptrace_scope needs CAP_SYS_PTRACE)
+  capability sys_ptrace,
+  /usr/{,s}bin/sysctl ix,
+  /etc/sysctl.conf r,
+  /{etc,run,usr/lib,usr/local/lib}/sysctl.d/{,*} r,
+  /etc/sysctl.d/99-osprey-developer.conf w,
+  @{PROC}/sys/kernel/{yama/ptrace_scope,perf_event_paranoid,dmesg_restrict} rw,
+
   # tpm on/off
   /etc/crypttab r,
   /usr/bin/systemd-cryptenroll Cx -> cryptenroll,
+
+  # dev-domains (then systemctl reloads NetworkManager), dev-ca (update-ca-certificates runs its hooks: unconfined)
+  /etc/NetworkManager/conf.d/ r,
+  /etc/NetworkManager/conf.d/osprey-dev-domains.conf rw,
+  include <abstractions/openssl>
+  /usr/bin/openssl ix,
+  /usr/local/share/ca-certificates/{,**} rw,
+  /usr/sbin/update-ca-certificates PUx,
 
   include if exists <local/usr.lib.osprey.settings-root>
 

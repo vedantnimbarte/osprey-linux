@@ -16,9 +16,14 @@ fi
 systemctl enable fwupd-refresh.timer 2>/dev/null || true
 systemctl set-default graphical.target
 # keyd (enabled by its package) runs only once Accessibility's Sticky Keys or Slow Keys write its config.
-for unit in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer keyd.service; do
+# sshd only once Remote Login is turned on (Settings › Sharing), or in a --dev build (build.sh).
+for unit in NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer keyd.service ssh.service; do
 	systemctl disable "$unit" 2>/dev/null || true
 done
+if [ -e /etc/osprey/remote-login ]; then systemctl enable ssh.service; fi
+# openssh-server's install made host keys here, which every computer would share. Each makes its own: the installer
+# (postinstall), live-config for the live session.
+rm -f /etc/ssh/ssh_host_*
 # Debian's per-user hypridle and hyprsunset start with every graphical session. Osprey runs its own: hypridle with
 # its config (osprey.lua), hyprsunset only while Night Shift is on (NightShift.qml). Debian's hypridle has no
 # config and fails; its hyprsunset would hold the screen's colours all the time.

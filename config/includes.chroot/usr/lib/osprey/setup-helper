@@ -10,7 +10,8 @@ and only works while /var/lib/osprey/setup-pending exists (it removes both when 
      "prefs": {"theme": "osprey-dark|auto|<a /usr/share/osprey/themes id>", "windows": "floating|tiling", "cmdKey": "super|alt", "naturalScroll": bool,
                "agent": "claude|codex|gemini|opencode"},
      "apps": [catalog ids from /usr/share/osprey/catalog.json],
-     "keys": {"ANTHROPIC_API_KEY": "...", "OPENAI_API_KEY": "...", "GEMINI_API_KEY": "..."}}   (optional)
+     "keys": {"ANTHROPIC_API_KEY": "...", "OPENAI_API_KEY": "...", "GEMINI_API_KEY": "..."},   (optional)
+     "git": {"name", "email", "sshKey": bool}}   (optional) ~/.gitconfig's user, and a new ~/.ssh/id_ed25519
 API keys can't go into the keyring yet (it opens at the first login): they wait in a 0600 file in the new
 home, ~/.local/share/osprey/pending-keys.json, which `osprey-agent import-keys` moves into the keyring at login.
 With "admin", the person's account is a standard one and an administrator account ("Administrator", named
@@ -99,7 +100,13 @@ def validate(req):
         if k not in KEY_NAMES or not re.fullmatch(r"[A-Za-z0-9_\-.]{16,400}", v):
             raise ValueError("that API key doesn't look right")
         keys[k] = v
-    return u, admin, tz, prefs, apps, keys
+    git = req.get("git") or {}
+    name, email = git.get("name") or "", git.get("email") or ""
+    if not isinstance(name, str) or not isinstance(email, str) or len(name) > 100 or len(email) > 254 \
+            or any(ord(c) < 32 or ord(c) == 127 for c in name + email) or not re.fullmatch(r"([^\s@]+@[^\s@]+)?", email.strip()):
+        raise ValueError("that Git name or email can't be used")
+    git = {"name": name.strip(), "email": email.strip(), "sshKey": git.get("sshKey") is True}
+    return u, admin, tz, prefs, apps, keys, git
 
 
 def user_exists(name):
@@ -157,8 +164,22 @@ def write_pending_keys(user, keys):
         os.chown(p, pw.pw_uid, pw.pw_gid)
 
 
+def write_git(user, git):
+    # As the person, so ~/.gitconfig and ~/.ssh are theirs. The key has no passphrase (nothing to type at
+    # every push); System Settings › Developer makes one with a passphrase for those who want it.
+    home = pwd.getpwnam(user).pw_dir
+    me = ("runuser", "-u", user, "--")
+    for k in ("name", "email"):
+        if git[k]:
+            run(*me, "git", "-C", home, "config", "--file", home + "/.gitconfig", "user." + k, git[k])
+    if git["sshKey"]:
+        run(*me, "mkdir", "-p", "-m", "700", home + "/.ssh")
+        run(*me, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", *(["-C", git["email"]] if git["email"] else []),
+            "-f", home + "/.ssh/id_ed25519")
+
+
 def apply(req):
-    u, admin, tz, prefs, apps, keys = validate(req)
+    u, admin, tz, prefs, apps, keys, git = validate(req)
     groups = [g for g in GROUPS if group_exists(g)]
     # With a separate administrator, only it is in sudo: the person's everyday account is a standard one.
     mine = [g for g in groups if g != "sudo"] if admin is not None else groups
@@ -174,6 +195,10 @@ def apply(req):
     write_prefs(u["name"], prefs)
     if keys:
         write_pending_keys(u["name"], keys)
+    try:
+        write_git(u["name"], git)
+    except RuntimeError:
+        pass        # the account already exists: setup goes on, and Settings › Developer can do this again
 
     # The person's account only, never the administrator; and never where the policy forbids it.
     if u.get("autologin") and subprocess.run(["osprey-policy", "allows", "autoLogin"]).returncode != 1:

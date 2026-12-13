@@ -16,7 +16,8 @@ user = "$user"
 EOF
 fi
 
-# Live images ship without SSH host keys (live-config makes them at boot); dev builds include sshd.
+# The image ships without SSH host keys (0500-osprey hook; live-config makes them for the live session): this
+# computer's own.
 if command -v sshd >/dev/null 2>&1; then ssh-keygen -A; fi
 
 # The image is built without recommended packages (lean), but on the installed system apt should

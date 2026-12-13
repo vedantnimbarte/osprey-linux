@@ -108,6 +108,8 @@ EOF
 
 install -m 755 "$SRC/packaging/postinst" "$pkg/DEBIAN/postinst"
 sed -i 's/\r$//' "$pkg/DEBIAN/postinst"
+install -m 755 "$SRC/packaging/preinst" "$pkg/DEBIAN/preinst"
+sed -i 's/\r$//' "$pkg/DEBIAN/preinst"
 # Osprey's live-snapshot overlay is in the initramfs: rebuild it when the package changes.
 # …and give apps Osprey's names again whenever a package changes a launcher (postinst); /usr/share/osprey too,
 # where the renamed apps' own launchers go (dpkg sees their removal there); and the os-release again when

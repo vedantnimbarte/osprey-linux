@@ -47,6 +47,7 @@ ShellRoot {
         { id: "login", title: I18n.tr("Login Items"), icon: "system-run-symbolic", color: "#8e8e93" },
         { sep: true },
         { id: "ai", title: I18n.tr("AI"), icon: "starred-symbolic", color: "#bf5af2" },
+        { id: "developer", title: I18n.tr("Developer"), icon: "utilities-terminal-symbolic", color: "#48484a" },
         { id: "backup", title: I18n.tr("Backups"), icon: "document-open-recent-symbolic", color: "#30b0c7" },
         { id: "snapshots", title: I18n.tr("Snapshots"), icon: "drive-harddisk-symbolic", color: "#ff9f0a" },
         { id: "update", title: I18n.tr("Software Update"), icon: "system-software-update-symbolic", color: "#8e8e93" },

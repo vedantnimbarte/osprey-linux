@@ -56,5 +56,11 @@ profile osprey-get-root /usr/lib/osprey/osprey-get-root flags=(complain) {
   /usr/share/keyrings/nvidia-container-toolkit.asc rw,
   /etc/apt/sources.list.d/nvidia-container-toolkit.list rw,
 
+  # Virtual machines: libvirt's NAT network (virsh talks to libvirtd, which does the work)
+  /usr/bin/virsh PUx,
+
+  # Distrobox: subordinate ids for rootless Podman (usermod adds them: osprey-accounts)
+  /etc/{subuid,subgid} rw,
+
   include if exists <local/usr.lib.osprey.osprey-get-root>
 }

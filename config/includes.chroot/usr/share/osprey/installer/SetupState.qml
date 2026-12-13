@@ -35,6 +35,9 @@ Singleton {
     property bool dev: false                // Developer Tools bundle
     property string agent: "claude"         // default coding agent
     property var keys: ({})                 // API keys, moved into the keyring at first login
+    property string gitName: ""
+    property string gitEmail: ""
+    property bool sshKey: false             // make ~/.ssh/id_ed25519
 
     readonly property var devBundle: ["dev-tools", "mise", "node", "uv", "docker", "lazydocker"]
 
@@ -83,6 +86,7 @@ Singleton {
                 prefs: { theme: root.theme, windows: root.windows, cmdKey: root.cmdKey, naturalScroll: root.naturalScroll, agent: root.agent },
                 apps: (root.dev ? root.devBundle : []).concat(root.apps),
                 keys: root.keys,
+                git: { name: root.gitName, email: root.gitEmail, sshKey: root.sshKey },
             }) + "\n")
         }
         stdout: SplitParser {

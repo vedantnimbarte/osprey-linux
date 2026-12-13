@@ -15,6 +15,8 @@
 #   settings-root fw-block-all on|off        deny every new incoming connection, allowed ones too
 #   settings-root fw-allow PORT[/tcp|/udp] | FROM:TO/tcp|udp | APP
 #   settings-root fw-delete NUMBER | PORT/tcp|udp   rule number from fw-status, or the port fw-allow let in
+#   settings-root remote-login on|off        the SSH server (Sharing › Remote Login), and 22/tcp in the firewall
+#   settings-root remote-passwords on|off    off: Remote Login takes keys only (~/.ssh/authorized_keys), no passwords
 #   settings-root hibernate on|off           a swap file the size of memory (@swap subvolume) + resume=; restart after
 #   settings-root auto-security on|off       install Debian security updates by themselves (/usr/lib/osprey/auto-update)
 #   settings-root usb-allow|usb-block ID     let a USB device work, or not, from now on (USBGuard; ID from list-devices)
@@ -25,6 +27,9 @@
 #   settings-root slow-keys MS|off           a key counts only once held MS milliseconds (200-1000)
 #   settings-root verified-boot on|off|status   start from a signed kernel + initramfs, which the PIN is tied to
 #   settings-root verified-boot menu         the next start only goes through GRUB (its menu and the snapshots)
+#   settings-root dev-domains on|off         every *.osprey name reaches this computer (NetworkManager's dnsmasq)
+#   settings-root dev-ca                     trust the caller's local HTTPS CA (mkcert's rootCA.pem on stdin; osprey-dev)
+#   settings-root developer-mode on|off      debuggers attach to any of your processes, perf and the kernel log for all
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
 die() { echo "$*" >&2; exit 1; }
@@ -485,6 +490,24 @@ vb_status() {
 	return 0
 }
 
+# ---------------------------------------------------------------- developer mode
+# Relaxes three of 60-osprey-hardening.conf's settings; unprivileged BPF stays off. 99-osprey-developer.conf
+# sorts after 99-local.conf, so it wins while on.
+DEVCONF=/etc/sysctl.d/99-osprey-developer.conf
+DEVKEYS='^kernel\.(yama\.ptrace_scope|perf_event_paranoid|dmesg_restrict)$'
+developer_mode() {
+	if [ "$1" = on ]; then
+		printf '%s\n' "# Osprey developer mode: System Settings › Developer turns it off (or delete this file)." \
+			"kernel.yama.ptrace_scope = 0" "kernel.perf_event_paranoid = 1" "kernel.dmesg_restrict = 0" > "$DEVCONF"
+	else
+		rm -f "$DEVCONF"
+		# No file sets perf_event_paranoid: back to Debian's kernel default (no perf for users).
+		sysctl -q -w kernel.perf_event_paranoid=3 >/dev/null
+	fi
+	# Apply the three from every sysctl file now: the hardening values when off, or a 99-local.conf override.
+	sysctl -q --system --pattern "$DEVKEYS" >/dev/null
+}
+
 # ---------------------------------------------------------------- firewall
 need_ufw() { command -v ufw >/dev/null || die "The firewall (ufw) isn't installed."; }
 port_ok() { [ $((10#$1)) -ge 1 ] && [ $((10#$1)) -le 65535 ] || die "Ports go from 1 to 65535."; }
@@ -503,6 +526,26 @@ fw_allow() {
 		die "Enter a port (8080 or 8080/tcp), a range (6000:6007/tcp) or an app from the list."
 	fi
 	ufw allow "$s"
+}
+
+# ---------------------------------------------------------------- Remote Login (SSH)
+# sshd starts only while REMOTE exists (/etc/systemd/system/ssh.service.d/osprey.conf), so installing or updating
+# openssh-server never turns it on. Who may sign in: /etc/ssh/sshd_config.d/osprey.conf.
+REMOTE=/etc/osprey/remote-login
+KEYS_ONLY=/etc/ssh/sshd_config.d/osprey-keys-only.conf
+remote_on() {
+	[ "$(/usr/bin/osprey-policy get remoteLogin 2>/dev/null)" = false ] && die "Remote Login is turned off by the administrator."
+	[ -e /usr/lib/systemd/system/ssh.service ] || die "Remote Login needs the SSH server (sudo apt install openssh-server)."
+	mkdir -p /etc/osprey
+	touch "$REMOTE"
+	systemctl enable --now --quiet ssh.service || { remote_off; die "The SSH server didn't start (journalctl -u ssh)."; }
+	if command -v ufw >/dev/null; then ufw allow 22/tcp >/dev/null; fi
+}
+remote_off() {
+	rm -f "$REMOTE"
+	# Stops listening; sessions already open carry on until they log out (ssh.service: KillMode=process).
+	systemctl disable --now --quiet ssh.socket ssh.service 2>/dev/null || true
+	if command -v ufw >/dev/null; then ufw delete allow 22/tcp >/dev/null 2>&1 || true; fi
 }
 
 case "${1:-}" in
@@ -552,6 +595,15 @@ fw-delete)
 		[[ ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || die "fw-delete NUMBER | PORT/tcp|udp"
 		ufw --force delete "$2"
 	fi ;;
+remote-login)
+	case "${2:-}" in on) remote_on ;; off) remote_off ;; *) die "remote-login on|off" ;; esac ;;
+remote-passwords)
+	case "${2:-}" in
+	on) rm -f "$KEYS_ONLY" ;;
+	off) printf '# Written by System Settings > Sharing (Allow passwords off): changes here are replaced.\nPasswordAuthentication no\n' > "$KEYS_ONLY" ;;
+	*) die "remote-passwords on|off" ;;
+	esac
+	systemctl try-reload-or-restart ssh.service 2>/dev/null || true ;;
 usb-allow|usb-block)
 	command -v usbguard >/dev/null || die "USB device control (USBGuard) isn't installed."
 	[[ ${2:-} =~ ^[0-9]{1,6}$ ]] || die "$1 ID"
@@ -589,5 +641,26 @@ slow-keys)
 	keys_set "$sticky" "${2/off/0}" ;;
 verified-boot)
 	case "${2:-}" in on) vb_on ;; off) vb_off ;; menu) vb_menu ;; status) vb_status ;; *) die "verified-boot on|off|menu|status" ;; esac ;;
-*) sed -n '2,27s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+dev-domains)
+	# Off by default: on, resolv.conf points at NetworkManager's own dnsmasq (127.0.0.1), which answers *.osprey
+	# itself (dnsmasq.d/osprey-dev-domains.conf) and forwards the rest per connection, VPNs included.
+	f=/etc/NetworkManager/conf.d/osprey-dev-domains.conf
+	case "${2:-}" in
+	on) [ -x /usr/sbin/dnsmasq ] || die "dnsmasq-base isn't installed."; printf '[main]\ndns=dnsmasq\n' > "$f" ;;
+	off) rm -f "$f" ;;
+	*) die "dev-domains on|off" ;;
+	esac
+	systemctl try-reload-or-restart NetworkManager ;;     # a reload switches the DNS mode; connections stay up
+dev-ca)
+	[ -n "$caller" ] || die "dev-ca: run it with pkexec."
+	pem=$(head -c 65536)
+	# A certificate authority only (not any certificate), written out by openssl: nothing else from stdin.
+	[[ $(openssl x509 -noout -ext basicConstraints <<<"$pem" 2>/dev/null) == *CA:TRUE* ]] || die "That isn't a certificate authority."
+	mkdir -p /usr/local/share/ca-certificates
+	openssl x509 -out "/usr/local/share/ca-certificates/osprey-dev-$caller.crt" <<<"$pem"
+	update-ca-certificates >/dev/null ;;
+developer-mode)
+	[[ ${2:-} =~ ^(on|off)$ ]] || die "developer-mode on|off"
+	developer_mode "$2" ;;
+*) sed -n '2,32s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

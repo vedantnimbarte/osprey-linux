@@ -59,6 +59,11 @@ zstd
 pciutils
 usbutils
 util-linux-extra
+# `man` (no Recommends, so name them): the pager, the C library and system call pages for developers
+man-db
+manpages
+manpages-dev
+less
 #if ARCHITECTURES amd64
 nvidia-detect
 #endif
@@ -214,6 +219,8 @@ wf-recorder
 # Screen Sharing (Settings › Sharing): VNC server; openssl makes its encryption key
 wayvnc
 openssl
+# Remote Login (Settings › Sharing): SSH server, off until turned on there (ssh.service.d/osprey.conf)
+openssh-server
 btrbk
 rsync
 libglib2.0-bin
