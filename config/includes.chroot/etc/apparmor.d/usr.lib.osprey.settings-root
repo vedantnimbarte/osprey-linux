@@ -104,6 +104,14 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
   /etc/crypttab r,
   /usr/bin/systemd-cryptenroll Cx -> cryptenroll,
 
+  # dev-domains (then systemctl reloads NetworkManager), dev-ca (update-ca-certificates runs its hooks: unconfined)
+  /etc/NetworkManager/conf.d/ r,
+  /etc/NetworkManager/conf.d/osprey-dev-domains.conf rw,
+  include <abstractions/openssl>
+  /usr/bin/openssl ix,
+  /usr/local/share/ca-certificates/{,**} rw,
+  /usr/sbin/update-ca-certificates PUx,
+
   include if exists <local/usr.lib.osprey.settings-root>
 
   profile cryptenroll flags=(complain) {

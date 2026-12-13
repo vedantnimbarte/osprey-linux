@@ -25,6 +25,8 @@
 #   settings-root slow-keys MS|off           a key counts only once held MS milliseconds (200-1000)
 #   settings-root verified-boot on|off|status   start from a signed kernel + initramfs, which the PIN is tied to
 #   settings-root verified-boot menu         the next start only goes through GRUB (its menu and the snapshots)
+#   settings-root dev-domains on|off         every *.osprey name reaches this computer (NetworkManager's dnsmasq)
+#   settings-root dev-ca                     trust the caller's local HTTPS CA (mkcert's rootCA.pem on stdin; osprey-dev)
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
 die() { echo "$*" >&2; exit 1; }
@@ -589,5 +591,23 @@ slow-keys)
 	keys_set "$sticky" "${2/off/0}" ;;
 verified-boot)
 	case "${2:-}" in on) vb_on ;; off) vb_off ;; menu) vb_menu ;; status) vb_status ;; *) die "verified-boot on|off|menu|status" ;; esac ;;
-*) sed -n '2,27s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+dev-domains)
+	# Off by default: on, resolv.conf points at NetworkManager's own dnsmasq (127.0.0.1), which answers *.osprey
+	# itself (dnsmasq.d/osprey-dev-domains.conf) and forwards the rest per connection, VPNs included.
+	f=/etc/NetworkManager/conf.d/osprey-dev-domains.conf
+	case "${2:-}" in
+	on) [ -x /usr/sbin/dnsmasq ] || die "dnsmasq-base isn't installed."; printf '[main]\ndns=dnsmasq\n' > "$f" ;;
+	off) rm -f "$f" ;;
+	*) die "dev-domains on|off" ;;
+	esac
+	systemctl try-reload-or-restart NetworkManager ;;     # a reload switches the DNS mode; connections stay up
+dev-ca)
+	[ -n "$caller" ] || die "dev-ca: run it with pkexec."
+	pem=$(head -c 65536)
+	# A certificate authority only (not any certificate), written out by openssl: nothing else from stdin.
+	[[ $(openssl x509 -noout -ext basicConstraints <<<"$pem" 2>/dev/null) == *CA:TRUE* ]] || die "That isn't a certificate authority."
+	mkdir -p /usr/local/share/ca-certificates
+	openssl x509 -out "/usr/local/share/ca-certificates/osprey-dev-$caller.crt" <<<"$pem"
+	update-ca-certificates >/dev/null ;;
+*) sed -n '2,29s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

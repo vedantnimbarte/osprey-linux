@@ -1,0 +1,62 @@
+#!/bin/bash
+# osprey-dev: .osprey names and trusted HTTPS for servers you run on this computer (System Settings › Developer).
+#   osprey-dev status          domains on|off, resolves yes|no, https yes|no, certs DIR (one per line)
+#   osprey-dev https           set up local HTTPS: mkcert, its CA trusted by Firefox, Chromium and the system
+#   osprey-dev cert NAME…      print the certificate and key for NAME.osprey (made if needed; NAME can be localhost)
+# .osprey names: settings-root dev-domains on|off. mkcert's CA stays in ~/.local/share/mkcert, private to you.
+set -uo pipefail
+
+CERTS=${XDG_DATA_HOME:-$HOME/.local/share}/osprey/certs
+DOMAINS=/etc/NetworkManager/conf.d/osprey-dev-domains.conf
+die() { echo "osprey-dev: $*" >&2; exit 1; }
+trusted() { [ -f "/usr/local/share/ca-certificates/osprey-dev-$(id -un).crt" ]; }
+ready() { command -v mkcert >/dev/null && [ -f "$(mkcert -CAROOT)/rootCA.pem" ] && trusted; }
+
+setup() {
+	if ! command -v mkcert >/dev/null || ! command -v certutil >/dev/null; then
+		osprey-get install mkcert
+		command -v mkcert >/dev/null || die "Couldn't install mkcert. Details: ~/.cache/osprey/install.log"
+	fi
+	# Chromium, Chrome and Electron apps read ~/.pki/nssdb, Firefox its profiles. mkcert only adds its CA to
+	# databases that exist: make Chromium's now, so a Chromium installed later trusts it too.
+	if [ ! -e "$HOME/.pki/nssdb/cert9.db" ]; then
+		mkdir -p -m 700 "$HOME/.pki/nssdb" && certutil -d "sql:$HOME/.pki/nssdb" -N --empty-password || die "Couldn't make ~/.pki/nssdb."
+	fi
+	# The system part is ours (settings-root dev-ca): mkcert would call sudo, which has no terminal to ask in.
+	TRUST_STORES=nss mkcert -install || die "mkcert couldn't make its certificate authority."
+	pkexec /usr/lib/osprey/settings-root dev-ca < "$(mkcert -CAROOT)/rootCA.pem" || die "The system didn't trust the certificate authority."
+	cert localhost >/dev/null
+}
+
+cert() {
+	local n names
+	ready || setup
+	mkdir -p "$CERTS"
+	for n in "$@"; do
+		n=${n,,}
+		[[ $n =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$ ]] || die "Not a name: $n"
+		[ "$n" = localhost ] || n=${n%.osprey}.osprey
+		if [ ! -f "$CERTS/$n.pem" ]; then
+			# *.NAME.osprey covers api.myapp.osprey too. Never *.osprey alone: browsers refuse a wildcard right
+			# under a top-level name.
+			if [ "$n" = localhost ]; then names=(localhost 127.0.0.1 ::1); else names=("$n" "*.$n"); fi
+			mkcert -cert-file "$CERTS/$n.pem" -key-file "$CERTS/$n-key.pem" "${names[@]}" >/dev/null 2>&1 || die "mkcert couldn't make a certificate for $n."
+		fi
+		echo "$CERTS/$n.pem"
+		echo "$CERTS/$n-key.pem"
+	done
+}
+
+case "${1:-}" in
+status)
+	if [ -e "$DOMAINS" ]; then echo "domains on"; else echo "domains off"; fi
+	if [[ $(timeout 3 getent ahostsv4 osprey-dev-check.osprey) == "127.0.0.1 "* ]]; then echo "resolves yes"; else echo "resolves no"; fi
+	if ready; then echo "https yes"; else echo "https no"; fi
+	echo "certs $CERTS" ;;
+https) setup && echo "Local HTTPS is set up. Certificates: $CERTS" ;;
+cert)
+	shift
+	[ $# -gt 0 ] || { echo "usage: osprey-dev cert NAME…" >&2; exit 2; }
+	cert "$@" ;;
+*) sed -n '2,5s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

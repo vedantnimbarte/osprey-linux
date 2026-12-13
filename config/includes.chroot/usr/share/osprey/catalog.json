@@ -60,6 +60,7 @@
   {"id": "uv", "name": "uv", "detail": "Fast Python versions, virtualenvs and tools", "icon": "python", "category": "Development"},
   {"id": "docker", "name": "Docker", "detail": "Containers and Docker Compose", "icon": "docker-desktop", "category": "Development"},
   {"id": "lazydocker", "name": "lazydocker", "detail": "Terminal dashboard for Docker", "icon": "utilities-terminal", "category": "Development"},
+  {"id": "mkcert", "name": "mkcert", "detail": "Trusted HTTPS certificates for local development (osprey-dev https)", "icon": "security-high", "category": "Development", "apt": ["mkcert", "libnss3-tools"]},
   {"id": "db-postgres", "name": "PostgreSQL", "detail": "Local database in Docker on 127.0.0.1:5432 (password: postgres)", "icon": "pgadmin", "category": "Development"},
   {"id": "db-mysql", "name": "MySQL", "detail": "Local database in Docker on 127.0.0.1:3306 (root password: mysql)", "icon": "mysql-workbench", "category": "Development"},
   {"id": "db-redis", "name": "Redis", "detail": "Local key-value store in Docker on 127.0.0.1:6379", "icon": "redisinsight", "category": "Development"},
