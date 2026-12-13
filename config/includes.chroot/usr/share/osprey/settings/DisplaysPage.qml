@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import "ui"
 
-// Displays: arrangement (drag), resolution, refresh rate, scale, rotation, mirroring; Night Shift.
+// Displays: arrangement (drag), resolution, refresh rate, scale, rotation, mirroring, variable refresh rate,
+// HDR, colour profile; casting to a TV; Night Shift.
 // Changes apply at once through settings.json "monitors" (osprey.lua turns them into hl.monitor rules),
 // and revert by themselves after 15 s unless kept, so a mode the screen can't show fixes itself.
 Page {
@@ -16,6 +18,9 @@ Page {
     property var previous: null    // monitors setting to go back to
     property int countdown: 0
     readonly property var cur: mons.find(m => m.name === sel) ?? mons[0] ?? null
+    // The selected display's saved rule: VRR mode, HDR and colour profile aren't all in hyprctl's output.
+    readonly property var mine: (Theme.prefs.monitors ?? []).find(r => r.output === cur?.name) ?? ({})
+    property var profiles: []      // ICC files
 
     Process {
         id: probe
@@ -29,6 +34,17 @@ Page {
         }
     }
     Timer { id: reprobe; interval: 1200; onTriggered: probe.running = true }
+    Process {
+        id: iccList
+        running: true
+        command: ["sh", "-c", "find /usr/share/color/icc \"$HOME/.local/share/icc\" -maxdepth 2 -type f \\( -iname '*.icc' -o -iname '*.icm' \\) 2>/dev/null | sort"]
+        stdout: StdioCollector { onStreamFinished: page.profiles = text.split("\n").filter(p => p) }
+    }
+    Process {
+        id: importer
+        property string dest
+        onExited: code => { iccList.running = true; if (code === 0) page.change("icc", dest) }
+    }
     // 2-in-1s and tablets (iio-sensor-proxy): offer automatic rotation of the built-in screen (osprey-autorotate).
     property bool accel: false
     Process {
@@ -51,10 +67,16 @@ Page {
     function modeOf(m) { return m.width + "x" + m.height + "@" + Number(m.refreshRate).toFixed(2) }
     function rules(changes) {
         return mons.map(m => {
+            const saved = (Theme.prefs.monitors ?? []).find(r => r.output === m.name) ?? {}
             const c = Object.assign({ mode: modeOf(m), position: m.x + "x" + m.y, scale: m.scale, transform: m.transform ?? 0,
-                                      disabled: !!m.disabled, mirror: m.mirrorOf && m.mirrorOf !== "none" ? m.mirrorOf : "" },
+                                      disabled: !!m.disabled, mirror: m.mirrorOf && m.mirrorOf !== "none" ? m.mirrorOf : "",
+                                      vrr: saved.vrr, hdr: saved.hdr, icc: saved.icc },
                                     changes[m.name] ?? {})
             const r = { output: m.name }
+            // Kept while a display is off, so they're back when it's turned on again.
+            if (c.vrr !== undefined) r.vrr = c.vrr
+            if (c.hdr) r.hdr = true
+            if (c.icc) r.icc = c.icc
             if (c.disabled) { r.disabled = true; return r }
             r.mode = c.mode; r.position = c.position; r.scale = c.scale; r.transform = c.transform
             if (c.mirror) r.mirror = c.mirror
@@ -256,6 +278,45 @@ Page {
                 onPicked: v => page.change("transform", v)
             }
         }
+        SRow {
+            label: I18n.tr("Variable refresh rate")
+            detail: I18n.tr("Smoother games and video on FreeSync, G-Sync and Adaptive-Sync displays.")
+            Select {
+                // Hyprland's vrr modes; osprey.lua's default for every display is 2.
+                options: [[0, I18n.tr("Off")], [1, I18n.tr("On")], [2, I18n.tr("Full-screen only")], [3, I18n.tr("Full-screen games and video")]]
+                value: page.mine.vrr ?? 2
+                onPicked: v => page.change("vrr", v)
+            }
+        }
+        SRow {
+            label: I18n.tr("HDR")
+            // hyprctl doesn't say which displays can show HDR, so every display offers it.
+            detail: I18n.tr("For HDR displays. If the picture looks wrong, it changes back by itself.")
+            Toggle { checked: page.mine.hdr ?? false; onToggled: on => page.change("hdr", on) }
+        }
+        SRow {
+            label: I18n.tr("Colour profile")
+            detail: page.mine.hdr ? I18n.tr("Not used while HDR is on.") : I18n.tr("Matches colours to a calibrated screen.")
+            Select {
+                options: [["", I18n.tr("Default")]].concat(page.profiles.map(p => [p, p.split("/").pop().replace(/\.ic[cm]$/i, "")]))
+                value: page.mine.icc ?? ""
+                onPicked: v => page.change("icc", v)
+            }
+            Button { text: I18n.tr("Import…"); onClicked: iccPicker.open() }
+        }
+    }
+    FileDialog {
+        id: iccPicker
+        title: I18n.tr("Import a Colour Profile")
+        currentFolder: "file://" + Theme.home + "/Downloads"
+        nameFilters: ["Colour profiles (*.icc *.icm *.ICC *.ICM)"]
+        onAccepted: {
+            const path = decodeURIComponent(String(selectedFile).replace(/^file:\/\//, ""))
+            importer.dest = Theme.home + "/.local/share/icc/" + path.split("/").pop()
+            if (path === importer.dest) return page.change("icc", path)
+            importer.command = ["install", "-D", "-m", "644", path, importer.dest]
+            importer.running = true
+        }
     }
     Caption {
         visible: (Theme.prefs.monitors ?? []).length > 0
@@ -263,6 +324,15 @@ Page {
         textFormat: Text.StyledText
         linkColor: Theme.accent
         onLinkActivated: { page.previous = null; Theme.set("monitors", []); reprobe.restart() }
+    }
+    Group {
+        SRow {
+            label: I18n.tr("Cast to a TV")
+            icon: "video-display-symbolic"
+            detail: I18n.tr("Show your screen on a TV or wireless display (Miracast or Chromecast). Installs GNOME Network Displays the first time.")
+            // osprey-get install is a no-op when it's there already.
+            Button { text: I18n.tr("Cast to a TV…"); onClicked: Quickshell.execDetached(["sh", "-c", "osprey-get install cast && exec gnome-network-displays"]) }
+        }
     }
 
     // ---------------------------------------------------------------- Night Shift

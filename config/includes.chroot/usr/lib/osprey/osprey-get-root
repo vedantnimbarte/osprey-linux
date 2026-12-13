@@ -83,6 +83,9 @@ if [ "$mode" = remove ]; then
 	case "$id" in
 	steam) apt_remove steam-installer ;;
 	docker) apt_remove docker.io docker-cli docker-compose ;;      # images and volumes stay in /var/lib/docker
+	# Casting's GStreamer plugins and dnsmasq stay: other apps use them, and apt would take those apps too.
+	# (Its ports: 7236/tcp the TV's RTSP connection, 7250/tcp Miracast over a network, 67/udp DHCP for a direct one.)
+	cast) apt_remove gnome-network-displays ;;
 	ollama)
 		systemctl disable --now ollama.service 2>/dev/null || true
 		rm -rf /usr/local/bin/ollama /usr/local/lib/ollama ;;       # downloaded models stay in /usr/share/ollama
