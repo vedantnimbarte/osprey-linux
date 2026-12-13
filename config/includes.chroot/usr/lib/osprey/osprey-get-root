@@ -98,6 +98,14 @@ if [ "$mode" = remove ]; then
 		# Accounts that log in with it go back to bash, so they can still log in.
 		getent passwd | awk -F: -v id="$id" '$7 ~ "/" id "$" { print $1 }' | while read -r u; do usermod -s /bin/bash "$u"; done
 		apt_remove "$id" ;;
+	virt-manager)   # VMs and their disks stay (/var/lib/libvirt)
+		# shellcheck disable=SC2086 # a list of packages
+		apt_remove $APT qemu-system-x86 ovmf qemu-system-arm qemu-efi-aarch64
+		if command -v ufw >/dev/null; then
+			ufw delete allow in on virbr0 to any port 67 proto udp >/dev/null 2>&1 || true
+			ufw delete allow in on virbr0 to any port 53 >/dev/null 2>&1 || true
+			ufw route delete allow in on virbr0 >/dev/null 2>&1 || true
+		fi ;;
 	*)	if [ -n "$FLATPAK" ]; then flatpak uninstall -y --noninteractive "$FLATPAK" || true
 		elif [ -n "$APT" ]; then
 			# shellcheck disable=SC2086 # a list of packages
@@ -179,6 +187,42 @@ zsh|fish)
 	# The new shell becomes the installing account's login shell. Not before it's there: in read-only mode
 	# the install is staged, and installing again after the restart finishes it.
 	[ -z "$user" ] || [ ! -x "/usr/bin/$id" ] || usermod -s "/usr/bin/$id" "$user" ;;
+virt-manager)
+	# QEMU for this computer's own architecture (KVM) and its UEFI firmware, not every one (qemu-system).
+	# shellcheck disable=SC2086 # a list of packages
+	case "$(dpkg --print-architecture)" in
+	arm64) apt_install $APT qemu-system-arm qemu-efi-aarch64 ;;
+	*) apt_install $APT qemu-system-x86 ovmf ;;
+	esac
+	[ "$staged" = 0 ] || exit 10
+	systemctl enable --now libvirtd.service
+	# Debian leaves libvirt's NAT network off; VMs reach the internet through it.
+	virsh -q net-autostart default
+	virsh -q net-list --name | grep -qx default || virsh -q net-start default
+	# libvirt's own firewall rules let VMs on it through, but only while they come before ufw's, whose default
+	# policies drop DHCP and DNS from VMs and anything they route out. These keep VMs online whatever the order
+	# (replies come back through ufw's established-connections rule). ufw keeps them while it's off too.
+	if command -v ufw >/dev/null; then
+		ufw allow in on virbr0 to any port 67 proto udp >/dev/null
+		ufw allow in on virbr0 to any port 53 >/dev/null
+		ufw route allow in on virbr0 >/dev/null
+	fi
+	# The libvirt group manages the system's VMs without a password, which is as powerful as root:
+	# administrators only, like docker. Others get a password prompt in virt-manager.
+	if [ -n "$user" ] && id -nG "$user" | tr ' ' '\n' | grep -qx sudo; then usermod -aG libvirt "$user"; fi ;;
+distrobox)
+	# shellcheck disable=SC2086 # a list of packages
+	apt_install $APT
+	# Rootless Podman needs subordinate ids. useradd gives new accounts a range once /etc/subuid exists;
+	# accounts made before get the next free range here.
+	touch /etc/subuid /etc/subgid
+	for u in $(awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' /etc/passwd); do
+		next=$(awk -F: 'BEGIN { n = 100000 } $2 + $3 > n { n = $2 + $3 } END { print n }' /etc/subuid /etc/subgid)
+		grep -q "^$u:" /etc/subuid || usermod --add-subuids "$next-$((next + 65535))" "$u"
+		grep -q "^$u:" /etc/subgid || usermod --add-subgids "$next-$((next + 65535))" "$u"
+	done ;;
+flutter)    # what Flutter needs, and building Linux desktop apps (clang brings its libstdc++)
+	apt_install curl git unzip xz-utils zip libglu1-mesa clang cmake ninja-build pkg-config libgtk-3-dev ;;
 *)	# Data in the catalog: an app from Flathub or Debian packages (and the ports other devices reach it on).
 	if [ -n "$FLATPAK" ]; then flathub "$FLATPAK"
 	elif [ -n "$APT" ]; then

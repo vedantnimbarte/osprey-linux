@@ -10,5 +10,7 @@
   {"id": "rust", "kind": "develop", "name": "Rust", "icon": "rust", "items": ["dev-tools", "rust"]},
   {"id": "go", "kind": "develop", "name": "Go", "icon": "go", "items": ["dev-tools", "go"]},
   {"id": "java", "kind": "develop", "name": "Java", "icon": "java", "items": ["java", "intellij"]},
-  {"id": "terminal", "kind": "develop", "name": "Terminal tools", "icon": "utilities-terminal", "items": ["neovim", "tmux", "cli-tools", "lazygit"]}
+  {"id": "terminal", "kind": "develop", "name": "Terminal tools", "icon": "utilities-terminal", "items": ["neovim", "tmux", "cli-tools", "lazygit"]},
+  {"id": "mobile", "kind": "develop", "name": "Mobile apps", "icon": "phone", "items": ["flutter", "android-studio", "android-tools"]},
+  {"id": "cloud-native", "kind": "develop", "name": "Cloud native", "icon": "network-server", "items": ["docker", "kubectl", "k9s", "kind", "helm"]}
 ]

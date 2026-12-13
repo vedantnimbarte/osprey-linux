@@ -27,6 +27,7 @@ export PATH="$BIN:$HOME/.local/share/mise/shims:$PATH"
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
 NO_ROOT=0
 LOCAL_MODEL=gemma3:4b
+FLUTTER="$HOME/.local/share/flutter"
 
 # The catalog, read once: id -> name, detail, flatpak, apt packages, web app url, mise tool.
 declare -A NAME=() DETAIL=() ICON=() FP=() APT=() URL=() MISE=()
@@ -52,12 +53,16 @@ deps() {
 	semantic-search) echo ollama ;;
 	nvidia-container) echo docker ;;
 	web-*) echo chromium ;;
+	kind) echo mise docker ;;     # its clusters run in Docker
+	azure-cli) echo uv ;;
+	*) [ -z "${MISE[$1]:-}" ] || echo mise ;;
 	esac
 }
 
 has_root_part() {
 	case "$1" in
 	steam|dev-tools|docker|ollama|lmstudio|cuda|nvidia-container|rocm|im-*|semantic-search|tailscale) return 0 ;;
+	flutter) return 0 ;;
 	esac
 	[ -n "${FP[$1]:-}${APT[$1]:-}" ]
 }
@@ -96,6 +101,8 @@ installed() {
 	tailscale) command -v tailscale >/dev/null ;;
 	chezmoi) command -v chezmoi >/dev/null ;;
 	nerd-font) [ -f "$NERD_FONT/SymbolsNerdFontMono-Regular.ttf" ] ;;
+	flutter) [ -x "$FLUTTER/bin/flutter" ] ;;
+	azure-cli) command -v az >/dev/null ;;
 	*)	if [ -n "${URL[$1]:-}" ]; then [ -f "$(webapp_file "$1")" ]
 		elif [ -n "${MISE[$1]:-}" ]; then command -v mise >/dev/null && [ -n "$(mise ls --installed "${MISE[$1]%%@*}" 2>/dev/null)" ]
 		elif [ -n "${FP[$1]:-}" ]; then flatpak info "${FP[$1]}" >/dev/null 2>&1
@@ -192,6 +199,12 @@ EOF
 		[ -e "$HOME/.zshrc" ] || cp /etc/zsh/newuser.zshrc.recommended "$HOME/.zshrc"
 		grep -q osprey/bashrc.sh "$HOME/.zshrc" \
 			|| echo '[ -r /usr/share/osprey/bashrc.sh ] && . /usr/share/osprey/bashrc.sh' >> "$HOME/.zshrc" ;;
+	# Flutter's git checkout of its stable channel: the way that works on arm64 too (its download is x86-64 only),
+	# and how `flutter upgrade` expects it. The first run fetches the Dart SDK.
+	flutter)
+		[ -d "$FLUTTER" ] || git clone -b stable https://github.com/flutter/flutter.git "$FLUTTER" || return 1
+		ln -sf "$FLUTTER/bin/flutter" "$FLUTTER/bin/dart" "$BIN/" && "$FLUTTER/bin/flutter" --version ;;
+	azure-cli) uv tool install azure-cli ;;   # Debian's lags many releases behind; Microsoft publishes it on PyPI
 	*)	if [ -n "${URL[$1]:-}" ]; then
 			write_webapp "$1" "${NAME[$1]}" "${URL[$1]}" "${ICON[$1]:-applications-internet}"
 		elif [ -n "${MISE[$1]:-}" ]; then mise use -g "${MISE[$1]}"
@@ -219,6 +232,8 @@ user_remove() {
 	syncthing) systemctl --user disable --now syncthing.service 2>/dev/null; true ;;
 	chezmoi) rm -f "$BIN/chezmoi" ;;                  # your source directory (~/.local/share/chezmoi) stays
 	nerd-font) rm -rf "$NERD_FONT" && fc-cache -f ;;
+	flutter) rm -rf "$FLUTTER" && rm -f "$BIN/flutter" "$BIN/dart" ;;   # your projects and ~/.pub-cache stay
+	azure-cli) uv tool uninstall azure-cli ;;
 	*)	if [ -n "${URL[$1]:-}" ] || [[ $1 == web-* ]]; then rm -f "$(webapp_file "$1")"
 		elif [ -n "${MISE[$1]:-}" ]; then mise use -g --remove "${MISE[$1]%%@*}" && mise uninstall --all "${MISE[$1]%%@*}"
 		fi ;;
@@ -255,6 +270,7 @@ notify() { # title body [icon]
 from_flathub() { [ -n "${FP[$1]:-}" ]; }
 from_internet() {
 	case "$1" in mise|node|uv|lazydocker|claude-code|codex|gemini-cli|opencode|ollama|lmstudio|dictation|semantic-search|nvidia-container|rocm|db-*|tailscale|chezmoi|nerd-font) return 0 ;;
+	flutter|azure-cli) return 0 ;;
 	esac
 	[ -n "${MISE[$1]:-}" ]
 }

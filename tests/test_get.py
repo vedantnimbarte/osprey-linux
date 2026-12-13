@@ -20,7 +20,8 @@ CATEGORIES = {"Apps", "Editors & Terminals", "Gaming", "Media & Creative", "Prod
               "Development", "AI", "GPU", "Languages"}
 CUSTOM = {"steam", "dev-tools", "mise", "node", "uv", "docker", "lazydocker", "db-postgres", "db-mysql", "db-redis",
           "db-mongodb", "claude-code", "codex", "gemini-cli", "opencode", "ollama", "lmstudio", "dictation",
-          "semantic-search", "cuda", "nvidia-container", "rocm", "tailscale", "chezmoi", "nerd-font"}
+          "semantic-search", "cuda", "nvidia-container", "rocm", "tailscale", "chezmoi", "nerd-font",
+          "flutter", "azure-cli"}
 for i in items:
     assert {"id", "name", "detail", "icon", "category"} <= set(i), i
     assert i["category"] in CATEGORIES, i
@@ -86,6 +87,10 @@ assert [x["id"] for x in s] == [x["id"] for x in sets] and "Steam" in s[0]["name
 # A web app needs Chromium first; tools from mise need mise.
 assert get("plan", "web-gmail").stdout.split() == ["chromium", "web-gmail"]
 assert get("plan", "rust").stdout.split() == ["rust"]          # mise (the stub) is there already
+# Any tool from mise needs mise, kind needs Docker too, the Azure CLI comes with uv.
+assert get("plan", "helm").stdout.split() == ["helm"]
+assert get("plan", "kind").stdout.split() == ["docker", "kind"]
+assert get("plan", "azure-cli").stdout.split() == ["uv", "azure-cli"]
 
 # Your own web app: a launcher with the address quoted and the window class Chromium gives it.
 r = get("webapp", "My Mail", "https://mail.example.com/inbox", debs="chromium")
@@ -110,6 +115,9 @@ assert "pkexec /usr/lib/osprey/osprey-get-root remove vlc" in called()
 r = get("remove", "node", mise="node")
 assert r.returncode == 4 and "Claude Code" in r.stderr, (r.returncode, r.stderr)
 assert get("remove", "no-such-thing").returncode == 2
+# Removing mise is refused while a tool from it (here kubectl) is installed.
+r = get("remove", "mise", mise="kubectl")
+assert r.returncode == 4 and "kubectl" in r.stderr, (r.returncode, r.stderr)
 
 # Installing a data-only entry: its system part through the root helper.
 called()
