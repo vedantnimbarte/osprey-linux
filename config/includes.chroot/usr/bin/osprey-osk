@@ -1,0 +1,19 @@
+#!/bin/bash
+# osprey-osk: the on-screen keyboard (wvkbd) in the current theme's colours. Accessibility › On-screen keyboard
+# (settings.json "osk"): osprey.lua starts it hidden at login; the menu bar button and ⌃⌘K show and hide it.
+#   osprey-osk [--hidden]   start it (wvkbd's own options are passed on)
+#   osprey-osk toggle       show or hide it; starts it if it quit, while the setting is on
+# wvkbd takes its colours at start: osprey-theme restarts it when the theme changes.
+set -u
+if [ "${1:-}" = toggle ]; then
+	pkill -RTMIN -x wvkbd-mobintl && exit     # wvkbd: SIGRTMIN toggles, SIGUSR1 hides, SIGUSR2 shows
+	[ "$(osprey-settings get osk)" = true ] || exit 0
+	shift
+fi
+# Theme colours (#rrggbb in ~/.config/osprey/theme.json) as wvkbd's rrggbb[aa]; its own colours if unreadable.
+read -r bg key muted accent text < <(jq -r '.colors | [.background, .surface, .muted, .accent, .foreground]
+	| map(ltrimstr("#")) | @tsv' "$HOME/.config/osprey/theme.json" 2>/dev/null)
+colors=()
+[ -n "${text:-}" ] && colors=(--bg "$bg" --fg "$key" --fg-sp "${muted}66" --press "$accent" --press-sp "$accent"
+	--text "$text" --text-sp "$text")
+exec wvkbd-mobintl -L 280 "${colors[@]}" "$@"

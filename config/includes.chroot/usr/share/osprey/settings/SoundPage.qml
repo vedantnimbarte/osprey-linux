@@ -13,10 +13,15 @@ Page {
     readonly property var inputs: devices.filter(n => !n.isSink)
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
+    // Apps playing sound. Quickshell counts a playback stream (Stream/Output/Audio) as a sink, since it takes in
+    // the app's audio; recording streams aren't.
+    readonly property var apps: Pipewire.nodes.values.filter(n => n.audio && n.isStream && n.isSink)
 
     PwObjectTracker { objects: page.devices }
+    PwObjectTracker { objects: page.apps }      // binds them: properties and volume need it
 
     function label(n) { return n.description || n.nickname || n.name }
+    function appName(n) { return (n.properties || {})["application.name"] || n.description || n.name }
 
     Header { text: I18n.tr("Output") }
     Group {
@@ -86,6 +91,28 @@ Page {
         SRow { visible: page.inputs.length === 0; label: I18n.tr("No input devices found") }
     }
     Caption { text: I18n.tr("Click a device to use it. Bluetooth headphones appear here once connected.") }
+
+    Header { text: I18n.tr("Apps") }
+    Group {
+        Repeater {
+            model: page.apps
+            delegate: SRow {
+                id: app
+                required property var modelData
+                label: page.appName(modelData)
+                icon: (modelData.properties || {})["application.icon-name"] || "audio-x-generic-symbolic"
+                SliderControl {
+                    value: app.modelData.audio?.volume ?? 0
+                    onMoved: v => { if (app.modelData.audio) { app.modelData.audio.muted = false; app.modelData.audio.volume = v } }
+                }
+                Toggle {
+                    checked: !(app.modelData.audio?.muted ?? false)
+                    onToggled: on => { if (app.modelData.audio) app.modelData.audio.muted = !on }
+                }
+            }
+        }
+        SRow { visible: page.apps.length === 0; label: I18n.tr("No apps are playing sound") }
+    }
 
     Header { text: I18n.tr("Interface") }
     Group {

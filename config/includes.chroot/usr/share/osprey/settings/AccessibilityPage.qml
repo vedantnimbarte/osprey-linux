@@ -120,7 +120,7 @@ Page {
                 checked: page.p.osk
                 onToggled: on => {
                     Theme.set("osk", on)
-                    Theme.sh(on ? "pgrep -x wvkbd-mobintl || setsid wvkbd-mobintl -L 280 >/dev/null 2>&1 &" : "pkill -x wvkbd-mobintl")
+                    Theme.sh(on ? "pgrep -x wvkbd-mobintl || setsid osprey-osk --hidden >/dev/null 2>&1 &" : "pkill -x wvkbd-mobintl")
                 }
             }
         }

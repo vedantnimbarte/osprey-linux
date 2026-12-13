@@ -169,12 +169,12 @@ PanelWindow {
             onClicked: Quickshell.execDetached(["osprey-settings", "focus"])
         }
 
-        // Accessibility › On-screen keyboard: show or hide it (wvkbd toggles on SIGRTMIN; starts it if it quit).
+        // Accessibility › On-screen keyboard: show or hide it (starts it if it quit).
         BarButton {
             visible: Theme.osk
             icon: Quickshell.iconPath("input-keyboard-symbolic", true)
             iconSize: 15
-            onClicked: Quickshell.execDetached(["sh", "-c", "pkill -RTMIN -x wvkbd-mobintl || exec wvkbd-mobintl -L 280"])
+            onClicked: Quickshell.execDetached(["osprey-osk", "toggle"])
         }
 
         // App indicators (status notifier tray).
