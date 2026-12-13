@@ -50,6 +50,28 @@ Singleton {
                 y: (parent.height - pic.paintedHeight) / 2 + (spec?.[1] ?? 0) * pic.paintedHeight - height / 2
                 scaleBy: pic.paintedHeight
             }
+
+            // Right-click on the bare desktop. Windows and widget cards sit above this layer, so they keep theirs.
+            Item { id: at; width: 0; height: 0 }
+            Menu { id: menu; screen: modelData }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
+                onClicked: m => {
+                    at.x = m.x; at.y = m.y
+                    menu.upward = m.y > parent.height / 2
+                    menu.open(at, [
+                        { text: I18n.tr("Change Wallpaper…"), action: () => Quickshell.execDetached(["osprey-settings", "appearance"]) },
+                        { text: I18n.tr("Edit Widgets"), action: () => WidgetData.all.some(id => WidgetData.on(id))
+                              ? WidgetData.editing = true : Quickshell.execDetached(["osprey-settings", "widgets"]) },
+                        { sep: true },
+                        { text: I18n.tr("Open Terminal"), action: () => Quickshell.execDetached(["osprey-terminal"]) },
+                        { text: I18n.tr("Open Files"), action: () => Quickshell.execDetached(["osprey-files"]) },
+                        { sep: true },
+                        { text: I18n.tr("Desktop & Dock Settings…"), action: () => Quickshell.execDetached(["osprey-settings", "desktop"]) }
+                    ])
+                }
+            }
         }
     }
 
