@@ -1,0 +1,16 @@
+# Switch User (osprey-session switch-user): a second login screen on VT %i (8-11), so someone else can log in
+# while the sessions already running keep going. greetd runs one session at a time, so each extra session needs
+# its own greetd. It ends when someone goes back to a running session from it (the greeter quits).
+# Whoever is at the computer may start it without a password: /usr/share/polkit-1/rules.d/50-osprey.rules.
+[Unit]
+Description=Osprey: login screen on VT %i (Switch User)
+After=systemd-user-sessions.service
+
+[Service]
+ExecStart=/usr/sbin/greetd --vt %i --config /usr/share/osprey/greeter/switch.toml
+# greetd ends with 1 when its greeter quits without a login: that is going back to a running session.
+SuccessExitStatus=1
+# As greetd.service
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+KeyringMode=shared

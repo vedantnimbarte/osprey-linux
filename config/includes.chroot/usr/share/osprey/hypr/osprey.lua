@@ -11,7 +11,8 @@ local SHARE = "/usr/share/osprey"
 local IPC = "qs ipc -p " .. SHARE .. "/shell call "
 local TERMINAL = "osprey-terminal"     -- Ptyxis (or kitty, see osprey-terminal)
 local FILES = "osprey-files"
-local LOCK = "pidof hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
+-- pgrep -u: another account's lock screen (Switch User, another VT) mustn't stop this one locking.
+local LOCK = "pgrep -xu \"$USER\" hyprlock || hyprlock -c " .. SHARE .. "/hypr/hyprlock.conf"
 
 -- Current theme's window style (~/.config/osprey/theme.lua, written by osprey-theme; Osprey Dark until then).
 local look = { radius = 14, gapsIn = 4, gapsOut = 8, border = 1, blur = true, shadow = true,
@@ -611,6 +612,7 @@ local ACTIONS = {
 	capture = sh(IPC .. "capture toggle"),
 	["record-stop"] = sh("osprey-record stop"),
 	lock = sh(LOCK),
+	["switch-user"] = sh("osprey-session switch-user"),
 	logout = sh(IPC .. "session logout"),
 
 	ask = sh(IPC .. "spotlight ask"),
@@ -645,6 +647,7 @@ local OPTS = {
 	["volume-up"] = LOCKED, ["volume-down"] = LOCKED, mute = LOCKED, ["mic-mute"] = LOCKED,
 	["brightness-up"] = LOCKED, ["brightness-down"] = LOCKED,
 	["play-pause"] = { locked = true }, ["media-next"] = { locked = true }, ["media-prev"] = { locked = true },
+	["switch-user"] = { locked = true },   -- the lock screen has no buttons: from there, this is the way to log in as someone else
 }
 local ZOOM_KEYS = { ["a11y-zoom-in"] = true, ["a11y-zoom-out"] = true, ["a11y-zoom-toggle"] = true }
 
