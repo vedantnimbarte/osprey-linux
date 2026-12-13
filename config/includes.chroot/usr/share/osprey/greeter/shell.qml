@@ -24,6 +24,7 @@ ShellRoot {
 
     function login(password) {
         if (!user) return
+        if (openSession) { error = ""; activate.running = true; return }
         const name = user.other ? otherName.trim() : user.name
         if (!name) { error = I18n.tr("Enter an account name"); return }
         error = ""
@@ -32,6 +33,39 @@ ShellRoot {
     }
     property string pending: ""
     signal failed()
+
+    // Guests (Settings › Users › Allow guests to log in): Osprey's guest account has no password.
+    property bool guests: false
+    Process { running: true; command: ["test", "-e", "/etc/osprey/guest"]; onExited: code => root.guests = code === 0 }
+    readonly property bool guest: guests && user?.name === "guest"
+
+    // Switch User: who is logged in already (account -> session). Picking them goes back to their session,
+    // where the lock screen asks the password. Asked again whenever another account is picked.
+    property var sessions: ({})
+    readonly property string openSession: user && !user.other ? (sessions[user.name] ?? "") : ""
+    onSelectedChanged: sessionProbe.running = true
+    Process {
+        id: sessionProbe
+        running: true
+        command: ["sh", "-c", "loginctl list-users --no-legend | while read -r _ u _; do " +
+                  "s=$(loginctl show-user \"$u\" -p Display --value); [ -z \"$s\" ] || echo \"$u $s\"; done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const m = {}
+                for (const l of text.split("\n")) { const f = l.trim().split(" "); if (f.length === 2) m[f[0]] = f[1] }
+                root.sessions = m
+            }
+        }
+    }
+    Process {
+        id: activate
+        command: ["loginctl", "activate", root.openSession]
+        onExited: code => {
+            if (code !== 0) { root.error = I18n.tr("Couldn't switch to that session"); sessionProbe.running = true }
+            // The extra login screen (osprey-greeter@.service) has done its job: greetd ends with it.
+            else if (Quickshell.env("OSPREY_GREETER_SWITCH")) Qt.quit()
+        }
+    }
 
     // Session: the Osprey desktop, or Game Mode (Steam Big Picture in gamescope) once Steam is installed.
     property string session: "desktop"
@@ -180,7 +214,7 @@ ShellRoot {
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    text: root.user?.full ?? ""
+                    text: root.guest ? I18n.tr("Guest") : root.user?.full ?? ""
                     color: root.ink
                     font { family: root.font; pixelSize: root.hud ? 17 : 15; weight: Font.DemiBold; capitalization: root.hud ? Font.AllUppercase : Font.MixedCase; letterSpacing: root.hud ? 2 : 0 }
                 }
@@ -225,14 +259,22 @@ ShellRoot {
                         focus: win.primary
                         enabled: Greetd.state === GreetdState.Inactive
                         onAccepted: { root.login(text); text = "" }
+                        // No password here for the guest, or for someone logged in already (their lock screen asks).
+                        readonly property string hint: root.openSession ? I18n.tr("Switch to Session") : root.guest ? I18n.tr("Log In") : I18n.tr("Enter Password")
                         Text {
                             visible: !pw.text
                             anchors.centerIn: parent
-                            text: root.hud ? I18n.tr("Enter Password").toUpperCase() : I18n.tr("Enter Password")
+                            text: root.hud ? pw.hint.toUpperCase() : pw.hint
                             color: root.hud ? root.accent : Qt.rgba(1, 1, 1, 0.6)
                             opacity: root.hud ? 0.7 : 1
                             font: pw.font
                         }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        visible: root.guest || root.openSession !== ""
+                        enabled: Greetd.state === GreetdState.Inactive
+                        onClicked: root.login("")
                     }
                 }
                 Row {

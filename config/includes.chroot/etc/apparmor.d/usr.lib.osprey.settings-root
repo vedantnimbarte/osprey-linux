@@ -51,6 +51,10 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
   # autologin
   /etc/greetd/config.toml rw,
 
+  # guest on/off: the mark that the guest account is Osprey's, and greetd's PAM file (the log-out hook)
+  /etc/osprey/guest rw,
+  /etc/pam.d/greetd rw,
+
   # firewall (osprey-helper-tools)
   /usr/{,s}bin/ufw Px -> osprey-ufw,
 

@@ -92,6 +92,7 @@ screenshot-area | SUPER + SHIFT + 4 | Screenshot of an area | saved to Pictures/
 capture | SUPER + SHIFT + 5 | Screenshot and recording toolbar | recordings go to Videos
 record-stop | SUPER + CTRL + Escape | Stop recording
 lock | SUPER + CTRL + Q | Lock screen
+switch-user | SUPER + CTRL + SHIFT + Q | Switch user | works on the lock screen too; your session keeps running
 logout | SUPER + SHIFT + Q | Log out
 
 [AI]

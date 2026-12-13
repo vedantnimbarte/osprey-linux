@@ -7,6 +7,7 @@
 #   settings-root user-admin NAME on|off
 #   settings-root user-delete NAME keep|erase              keep or erase the home folder
 #   settings-root autologin NAME|off         greetd automatic login
+#   settings-root guest on|off               a standard account "guest" without a password, erased at every log out
 #   settings-root login-theme THEME|off      the login screen's look: a theme that comes with Osprey (osprey-theme)
 #   settings-root fw-status                  ufw state, rules and app profiles (no password: 50-osprey-settings.rules)
 #   settings-root fw-enable on|off
@@ -158,6 +159,37 @@ user_delete() {
 	*) die "user-delete NAME keep|erase" ;;
 	esac
 	if [ "$(autologin_user)" = "$1" ]; then set_autologin off; fi
+}
+
+# Guests: /usr/lib/osprey/guest-reset erases what they did when their session closes (a line in greetd's PAM file,
+# added here so existing installs get it too) and at every start (osprey-guest-reset.service). GUEST marks the
+# account as Osprey's: a person's own account named guest is never erased.
+GUEST=/etc/osprey/guest
+guest_on() {
+	local groups="" g
+	[ ! -e "$GUEST" ] || ! getent passwd guest >/dev/null || return 0
+	rm -f "$GUEST"
+	getent passwd guest >/dev/null && die "There is already an account named guest."
+	getent group guest >/dev/null && die "There is already a group named guest."
+	[ ! -e /home/guest ] || die "/home/guest already exists (a deleted account's files?): move it, then try again."
+	# Sound and graphics. Not sudo, input (it could read other people's keys), printers or the network's settings.
+	for g in audio video render; do
+		if getent group "$g" >/dev/null; then groups+=${groups:+,}$g; fi
+	done
+	useradd -m -s /bin/bash -c Guest ${groups:+-G "$groups"} -p '' guest    # -p '': no password (pam_unix nullok)
+	mkdir -p /etc/osprey
+	touch "$GUEST"
+	[ ! -f /etc/pam.d/greetd ] || grep -q guest-reset /etc/pam.d/greetd ||
+		echo "session    optional   pam_exec.so quiet type=close_session /usr/lib/osprey/guest-reset" >> /etc/pam.d/greetd
+	systemctl enable osprey-guest-reset.service 2>/dev/null || true
+}
+guest_off() {
+	[ -e "$GUEST" ] || return 0
+	userdel -r guest 2>&1 | grep -v 'mail spool' >&2 || true
+	! getent passwd guest >/dev/null || die "A guest is logged in. They need to log out before guests can be turned off."
+	rm -f "$GUEST"
+	systemctl disable osprey-guest-reset.service 2>/dev/null || true
+	if [ "$(autologin_user)" = guest ]; then set_autologin off; fi
 }
 
 # ---------------------------------------------------------------- hibernate
@@ -456,6 +488,8 @@ locale) set_locale "${2:-}" "${3:-}" ;;
 user-add) user_add "${2:-}" "${3:-}" "${4:-}" ;;
 user-admin) user_admin "${2:-}" "${3:-}" ;;
 user-delete) user_delete "${2:-}" "${3:-}" ;;
+guest)
+	case "${2:-}" in on) guest_on ;; off) guest_off ;; *) die "guest on|off" ;; esac ;;
 autologin)
 	if [ "${2:-}" != off ]; then
 		[ "$(/usr/bin/osprey-policy get autoLogin 2>/dev/null)" = false ] && die "Automatic login is turned off by the administrator."
@@ -525,5 +559,5 @@ slow-keys)
 	keys_set "$sticky" "${2/off/0}" ;;
 verified-boot)
 	case "${2:-}" in on) vb_on ;; off) vb_off ;; menu) vb_menu ;; status) vb_status ;; *) die "verified-boot on|off|menu|status" ;; esac ;;
-*) sed -n '2,25s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '2,26s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

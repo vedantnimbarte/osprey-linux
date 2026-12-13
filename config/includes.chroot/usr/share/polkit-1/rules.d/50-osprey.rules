@@ -15,3 +15,11 @@ polkit.addRule(function (action, subject) {
 
     return polkit.Result.NOT_HANDLED;
 });
+
+// Switch User: whoever is at the computer may open another login screen (osprey-session switch-user).
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" && subject.local && subject.active &&
+        action.lookup("verb") == "start" && /^osprey-greeter@(8|9|10|11)\.service$/.test(action.lookup("unit")))
+        return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});

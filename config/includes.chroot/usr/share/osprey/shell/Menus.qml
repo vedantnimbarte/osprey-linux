@@ -90,6 +90,7 @@ Singleton {
             { text: I18n.tr("Shut Down…"), action: () => Session.ask("shutdown") },
             { sep: true },
             { text: I18n.tr("Lock Screen"), hint: I18n.tr("⌃⌘Q"), action: () => Session.lock() },
+            { text: I18n.tr("Switch User…"), hint: I18n.tr("⌃⇧⌘Q"), action: () => Quickshell.execDetached(["osprey-session", "switch-user"]) },
             { text: I18n.tr("Log Out…"), hint: I18n.tr("⇧⌘Q"), action: () => Session.ask("logout") },
         ].filter(i => i)
     }

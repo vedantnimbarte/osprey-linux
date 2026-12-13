@@ -1,0 +1,12 @@
+[Unit]
+Description=Osprey: erase what the last guest did (System Settings > Users > Allow guests to log in)
+ConditionPathExists=/etc/osprey/guest
+After=local-fs.target
+Before=systemd-user-sessions.service greetd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/osprey/guest-reset
+
+[Install]
+WantedBy=multi-user.target

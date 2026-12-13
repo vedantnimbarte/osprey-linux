@@ -3,6 +3,7 @@
 #   osprey-session [desktop|game]        start the Osprey desktop (Hyprland) or Game Mode (Steam Big Picture
 #                                      in gamescope, like SteamOS); without an argument, the last one used
 #   osprey-session switch game|desktop   switch from inside a session, without going back to the login screen
+#   osprey-session switch-user           lock this session and show the login screen; this session keeps running
 # Leaving Game Mode ("Switch to Desktop" in Steam's power menu) always lands on the desktop.
 set -u
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/osprey"
@@ -49,6 +50,23 @@ switch)
 		/usr/games/steam -shutdown >/dev/null 2>&1 ;;
 	*) echo "usage: osprey-session switch game|desktop" >&2; exit 2 ;;
 	esac ;;
--h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
+switch-user)
+	# Locked first: picking this account on the login screen comes back here, and its lock screen asks the
+	# password. pgrep -u: another account's lock screen (on another VT) doesn't count.
+	pgrep -xu "$USER" hyprlock >/dev/null || { setsid -f hyprlock -c /usr/share/osprey/hypr/hyprlock.conf >/dev/null 2>&1; sleep 1; }
+	if ! pgrep -xu "$USER" hyprlock >/dev/null; then
+		notify-send -a Osprey -i dialog-warning "Couldn't lock the screen" "Switch User needs the lock screen (hyprlock)."
+		exit 1
+	fi
+	# A login screen already waiting on another VT (someone logged out there): go to it. Else start one on a free
+	# VT (greetd runs one session at a time, so every session after the first needs its own: osprey-greeter@.service).
+	for s in $(loginctl show-user _greetd -p Sessions --value 2>/dev/null); do
+		[ "$(loginctl show-session "$s" -p State --value 2>/dev/null)" = online ] && exec loginctl activate "$s"
+	done
+	for vt in 8 9 10 11; do
+		systemctl is-active -q "osprey-greeter@$vt.service" || exec systemctl start "osprey-greeter@$vt.service"
+	done
+	notify-send -a Osprey -i dialog-warning "Too many people are logged in" "Someone needs to log out before another person can log in." ;;
+-h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
 *) run "${1:-}" ;;
 esac
