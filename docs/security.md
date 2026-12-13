@@ -95,7 +95,7 @@ none. They move to enforce mode after a run in a VM (below).
 
 | Helper (profile) | Runs, confined | Runs unconfined | Changes |
 |---|---|---|---|
-| `settings-root` (`osprey-settings-root`) | localectl, locale-gen, systemctl, btrfs, mount, swapon, usbguard, realm; useradd, userdel, gpasswd, chpasswd (`osprey-accounts`); ufw (`osprey-ufw`); systemd-cryptenroll (its own child profile: the TPM, the disk, nothing else) | update-initramfs, update-grub, pam-auth-update | `/etc/osprey`, battery thresholds, `/etc/locale.gen` and locales, greetd's config, `/etc/fstab`, `/swap`, the resume settings for GRUB and the initramfs |
+| `settings-root` (`osprey-settings-root`) | localectl, locale-gen, systemctl, btrfs, mount, swapon, usbguard, realm; useradd, userdel, gpasswd, chpasswd (`osprey-accounts`); ufw (`osprey-ufw`); systemd-cryptenroll (its own child profile: the TPM, the disk, nothing else) | update-initramfs, update-grub, pam-auth-update | `/etc/osprey`, battery thresholds, `/etc/locale.gen` and locales, greetd's config, Setup Assistant's sudo rule (erase-all), `/etc/fstab`, `/swap`, the resume settings for GRUB and the initramfs |
 | `osprey-get-root` (`osprey-get-root`) | curl, tar, zstd, lspci, systemctl; useradd, usermod (`osprey-accounts`); ufw (`osprey-ufw`) | apt-get, dpkg, debconf-set-selections, flatpak, osprey-atomic, nvidia-ctk | `/usr/local` (Ollama), NVIDIA's key and apt source |
 | `snapshots` (`osprey-snapshots`) | snapper, btrfs, mount; sudo and notify-send (child profile, for the "restart" notice) | | the top-level subvolume at `/run/osprey-top` (rollback) |
 | `backup-root` (`osprey-backup-root`) | btrbk, btrfs, mount, wipefs, mkfs.btrfs, udevadm, systemctl, snapper, rsync | | `/etc/osprey/backup.json`, `/var/lib/osprey/backup-status.json`, `/run/osprey-backup`, block devices, `/home` (restore) |
@@ -128,6 +128,7 @@ it). Then, in a VM installed from the ISO:
      - firewall: on and off, block all, allow a port, a range and an app, delete a rule
      - hibernation on and off (Secure Boot off); automatic security updates
      - TPM unlock on and off (swtpm, Secure Boot on)
+     - last, in a VM you can throw away: About › Erase All Content and Settings
      - Secure edition: allow and block a USB device; join and leave a domain
    - **osprey-get:** chromium, vscode (Flathub), docker, ollama, phone, localsend, steam, an `im-*` engine, and
      one item on a read-only atomic system.
@@ -212,7 +213,8 @@ without the administrator password.
 - **Enforcing AppArmor profiles for Osprey's root helpers.** The five pkexec helpers have profiles, but they log
   instead of block until they've been tried on a booted Osprey ([above](#apparmor-profiles-for-ospreys-root-helpers)).
   The other root programs aren't confined: `compliance-scan` (pkexec or sudo), `setup-helper` (first-boot
-  Setup Assistant), `install-engine` (the live session), and the systemd jobs `auto-update` and `power-profile`.
+  Setup Assistant), `install-engine` (the live session), and the systemd jobs `auto-update`, `power-profile` and
+  `erase-all` (the second half of Erase All Content and Settings).
 - **Certification.** Osprey isn't certified (Common Criteria, FIPS 140-3, DISA STIG); see
   [compliance.md](compliance.md) for what that would take. An independent security audit and a penetration
   test haven't been done.

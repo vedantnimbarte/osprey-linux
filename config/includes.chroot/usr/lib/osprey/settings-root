@@ -6,6 +6,7 @@
 #   settings-root user-add NAME FULLNAME admin|standard    the password comes on stdin (one line)
 #   settings-root user-admin NAME on|off
 #   settings-root user-delete NAME keep|erase              keep or erase the home folder
+#   settings-root erase-all confirm          erase every account and its files at the next start, then restart
 #   settings-root autologin NAME|off         greetd automatic login
 #   settings-root login-theme THEME|off      the login screen's look: a theme that comes with Osprey (osprey-theme)
 #   settings-root fw-status                  ufw state, rules and app profiles (no password: 50-osprey-settings.rules)
@@ -158,6 +159,29 @@ user_delete() {
 	*) die "user-delete NAME keep|erase" ;;
 	esac
 	if [ "$(autologin_user)" = "$1" ]; then set_autologin off; fi
+}
+
+# Erase All Content and Settings (System Settings › About). This half checks, turns the TPM PIN off and Setup
+# Assistant on, and restarts. /usr/lib/osprey/erase-all deletes the accounts and their files early in the next
+# start (osprey-erase-all.service), before anyone can log in. The disk password stays.
+erase_all() {
+	[ "${1:-}" = confirm ] || die "erase-all confirm"
+	[ ! -e /run/osprey-snapshot-boot ] || die "Osprey is running from a snapshot: restore it or restart into the current system first."
+	[ ! -e /var/lib/osprey/atomic-staged ] || die "An update is waiting for a restart: restart first, then erase."
+	systemctl enable --quiet osprey-erase-all.service || die "Couldn't set up erasing at the next start."
+	# The PIN is the old owner's: the next person sets their own (Settings › Fingerprint & Password).
+	if [ -e "$TPM_CONF" ]; then tpm_off; fi
+	set_autologin off
+	# As after installing: the login screen runs Setup Assistant, which may use setup-helper until it's done.
+	mkdir -p /var/lib/osprey
+	printf '_greetd ALL=(root) NOPASSWD: /usr/lib/osprey/setup-helper\n' > /etc/sudoers.d/osprey-setup
+	chmod 440 /etc/sudoers.d/osprey-setup
+	# erase-pending first: on its own it does nothing (erase-all needs setup-pending too).
+	touch /var/lib/osprey/erase-pending
+	touch /var/lib/osprey/setup-pending
+	sync
+	echo "Restarting to erase…"
+	systemctl reboot || echo "Restart the computer to finish erasing it."
 }
 
 # ---------------------------------------------------------------- hibernate
@@ -456,6 +480,7 @@ locale) set_locale "${2:-}" "${3:-}" ;;
 user-add) user_add "${2:-}" "${3:-}" "${4:-}" ;;
 user-admin) user_admin "${2:-}" "${3:-}" ;;
 user-delete) user_delete "${2:-}" "${3:-}" ;;
+erase-all) erase_all "${2:-}" ;;
 autologin)
 	if [ "${2:-}" != off ]; then
 		[ "$(/usr/bin/osprey-policy get autoLogin 2>/dev/null)" = false ] && die "Automatic login is turned off by the administrator."
@@ -525,5 +550,5 @@ slow-keys)
 	keys_set "$sticky" "${2/off/0}" ;;
 verified-boot)
 	case "${2:-}" in on) vb_on ;; off) vb_off ;; menu) vb_menu ;; status) vb_status ;; *) die "verified-boot on|off|menu|status" ;; esac ;;
-*) sed -n '2,25s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '2,26s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
