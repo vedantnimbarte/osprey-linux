@@ -1,0 +1,8 @@
+#!/bin/sh
+# Exit 0 when the connection in use is metered (NetworkManager's Metered: 1 yes, 3 guessed yes, e.g. a phone
+# hotspot), so Osprey's background downloads wait: auto-update, osprey-install-apps, fwupd-refresh (drop-in).
+# Downloads people start themselves don't ask. Not metered, or NetworkManager isn't running: exit 1.
+case $(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null) in
+	"u 1" | "u 3") exit 0 ;;
+esac
+exit 1
