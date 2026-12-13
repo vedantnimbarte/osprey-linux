@@ -52,4 +52,12 @@ secure[0] = False
 assert h["admin_name"]("ada") == "admin2"
 taken.discard("admin")
 assert h["admin_name"]("ada") == "admin" and h["admin_name"]("admin") == "admin2"
+
+# Git name and email (optional), an SSH key only when asked with true.
+assert h["validate"](req())[-1] == {"name": "", "email": "", "sshKey": False}
+assert h["validate"](dict(req(), git={"name": " Ada L ", "email": "ada@example.com", "sshKey": True}))[-1] == \
+    {"name": "Ada L", "email": "ada@example.com", "sshKey": True}
+assert h["validate"](dict(req(), git={"sshKey": "yes"}))[-1]["sshKey"] is False
+for bad in [{"email": "not an email"}, {"email": "a@b\n[core]"}, {"name": "Ada\nx"}, {"name": 5}, {"name": "A" * 101}]:
+    assert err(dict(req(), git=bad)) == "that Git name or email can't be used", bad
 print("ok")

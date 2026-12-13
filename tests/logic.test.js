@@ -244,3 +244,27 @@ assert.deepStrictEqual(K.withOff(mine, "lock", false), {})
 assert.deepStrictEqual(K.withReset({ copy: { keys: "", off: true } }, "copy"), {})
 
 console.log("shortcuts.js: all checks passed")
+
+// ---------------------------------------------------------------- ports in use (settings/ports.js)
+const P = new Function(fs.readFileSync(path.join(OSPREY, "settings/ports.js"), "utf8").replace(/^\.pragma library.*$/m, "") + "; return { parse }")()
+const ss = [
+    'tcp   LISTEN 0      511            [::1]:3000          [::]:*    users:(("node",pid=1234,fd=20))',
+    'tcp   LISTEN 0      511        127.0.0.1:3000       0.0.0.0:*    users:(("node",pid=1234,fd=21))',
+    'tcp   LISTEN 0      4096         0.0.0.0:8080       0.0.0.0:*    users:(("Web Content",pid=77,fd=3))',
+    'tcp   LISTEN 0      4096            [::]:8080          [::]:*    users:(("Web Content",pid=77,fd=4))',
+    'udp   UNCONN 0      0        127.0.0.53%lo:53       0.0.0.0:*',
+    'tcp   LISTEN 0      128                *:22               *:*',
+    'udp   UNCONN 0      0     [fe80::1%wlan0]:546          [::]:*',
+    '',
+].join("\n")
+assert.deepStrictEqual(P.parse(ss), [
+    { proto: "tcp", port: 22, local: false, name: "", pid: 0 },
+    { proto: "udp", port: 53, local: true, name: "", pid: 0 },
+    { proto: "udp", port: 546, local: false, name: "", pid: 0 },
+    { proto: "tcp", port: 3000, local: true, name: "node", pid: 1234 },      // ::1 and 127.0.0.1: one row
+    { proto: "tcp", port: 8080, local: false, name: "Web Content", pid: 77 },
+])
+assert.deepStrictEqual(P.parse("garbage\n"), [])
+// Also on 0.0.0.0: reachable from the network.
+assert.strictEqual(P.parse(ss + 'tcp LISTEN 0 511 0.0.0.0:3000 0.0.0.0:* users:(("node",pid=1234,fd=22))').find(r => r.port === 3000).local, false)
+console.log("ports.js: all checks passed")

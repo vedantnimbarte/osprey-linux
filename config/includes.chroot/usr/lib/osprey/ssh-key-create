@@ -1,0 +1,14 @@
+#!/bin/sh
+# ssh-key-create [EMAIL] [--passphrase]: makes ~/.ssh/id_ed25519 (System Settings › Developer). With
+# --passphrase it reads one from a line on stdin. ssh-keygen takes a passphrase only on its command line
+# (which ps shows everyone) or from a terminal or SSH_ASKPASS: so this script is also its own askpass and
+# hands it over in the environment, which only this account can read.
+if [ -n "${OSPREY_SSH_PASS+x}" ]; then printf '%s\n' "$OSPREY_SSH_PASS"; exit 0; fi
+set -eu
+key=$HOME/.ssh/id_ed25519
+[ ! -e "$key" ] || { echo "There is already an SSH key: $key" >&2; exit 1; }
+pass=""
+if [ "${2:-}" = --passphrase ]; then IFS= read -r pass || true; fi
+mkdir -p -m 700 "$HOME/.ssh"
+OSPREY_SSH_PASS=$pass SSH_ASKPASS=$0 SSH_ASKPASS_REQUIRE=force \
+	exec ssh-keygen -q -t ed25519 ${1:+-C "$1"} -f "$key" </dev/null

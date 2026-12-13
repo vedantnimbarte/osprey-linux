@@ -7,7 +7,11 @@ Flickable {
     id: page
     readonly property string title: I18n.tr("Set Up for Development")
     readonly property string subtitle: I18n.tr("Optional. Everything installs in the background after setup.")
-    readonly property bool ready: true
+    // An email that setup-helper would refuse holds Continue here, not at the end.
+    readonly property bool ready: /^([^\s@]+@[^\s@]+)?$/.test(SetupState.gitEmail.trim())
+
+    // The Git name starts as the account's full name (typed a few pages back).
+    function enter() { if (gitName.text === "") gitName.text = SetupState.fullName }
 
     contentHeight: col.implicitHeight
     clip: true
@@ -78,6 +82,33 @@ Flickable {
             selected: SetupState.apps.includes("dictation")
             note: selected ? "✓ Selected" : ""
             onClicked: SetupState.toggleApp("dictation")
+        }
+
+        Text {
+            Layout.topMargin: 8
+            text: I18n.tr("Git (change it later in System Settings › Developer)")
+            color: Style.dim
+            font { family: Style.font; pixelSize: 12; weight: Font.DemiBold }
+        }
+        Field {
+            id: gitName
+            Layout.fillWidth: true
+            placeholder: I18n.tr("Your name in commits")
+            onTextChanged: SetupState.gitName = text
+        }
+        Field {
+            Layout.fillWidth: true
+            placeholder: I18n.tr("Your email in commits")
+            onTextChanged: SetupState.gitEmail = text
+        }
+        Choice {
+            Layout.fillWidth: true
+            icon: "dialog-password"
+            title: I18n.tr("Create an SSH key")
+            detail: I18n.tr("For GitHub and servers. Copy it from System Settings › Developer.")
+            selected: SetupState.sshKey
+            note: selected ? "✓ Selected" : ""
+            onClicked: SetupState.sshKey = !SetupState.sshKey
         }
 
         Text {

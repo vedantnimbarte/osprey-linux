@@ -146,6 +146,8 @@ PAGES = {"wifi": "wifi", "wi-fi": "wifi", "network": "network", "vpn": "network"
          "audio": "sound", "focus": "focus", "keyboard": "keyboard", "trackpad": "trackpad", "mouse": "trackpad",
          "password": "password", "fingerprint": "password", "tpm": "password", "pin": "password", "encryption": "password", "printer": "printers", "printers": "printers", "ai": "ai",
          "backup": "backup", "backups": "backup", "time": "backup", "snapshot": "snapshots", "snapshots": "snapshots",
+         "developer": "developer", "git": "developer", "github": "developer", "ssh-key": "developer",
+         "ports": "developer", "debug": "developer", "dotfiles": "developer",
          "update": "update", "updates": "update", "about": "about"}
 
 

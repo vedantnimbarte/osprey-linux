@@ -29,6 +29,7 @@
 #   settings-root verified-boot menu         the next start only goes through GRUB (its menu and the snapshots)
 #   settings-root dev-domains on|off         every *.osprey name reaches this computer (NetworkManager's dnsmasq)
 #   settings-root dev-ca                     trust the caller's local HTTPS CA (mkcert's rootCA.pem on stdin; osprey-dev)
+#   settings-root developer-mode on|off      debuggers attach to any of your processes, perf and the kernel log for all
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "settings-root must run as root" >&2; exit 1; }
 die() { echo "$*" >&2; exit 1; }
@@ -489,6 +490,24 @@ vb_status() {
 	return 0
 }
 
+# ---------------------------------------------------------------- developer mode
+# Relaxes three of 60-osprey-hardening.conf's settings; unprivileged BPF stays off. 99-osprey-developer.conf
+# sorts after 99-local.conf, so it wins while on.
+DEVCONF=/etc/sysctl.d/99-osprey-developer.conf
+DEVKEYS='^kernel\.(yama\.ptrace_scope|perf_event_paranoid|dmesg_restrict)$'
+developer_mode() {
+	if [ "$1" = on ]; then
+		printf '%s\n' "# Osprey developer mode: System Settings › Developer turns it off (or delete this file)." \
+			"kernel.yama.ptrace_scope = 0" "kernel.perf_event_paranoid = 1" "kernel.dmesg_restrict = 0" > "$DEVCONF"
+	else
+		rm -f "$DEVCONF"
+		# No file sets perf_event_paranoid: back to Debian's kernel default (no perf for users).
+		sysctl -q -w kernel.perf_event_paranoid=3 >/dev/null
+	fi
+	# Apply the three from every sysctl file now: the hardening values when off, or a 99-local.conf override.
+	sysctl -q --system --pattern "$DEVKEYS" >/dev/null
+}
+
 # ---------------------------------------------------------------- firewall
 need_ufw() { command -v ufw >/dev/null || die "The firewall (ufw) isn't installed."; }
 port_ok() { [ $((10#$1)) -ge 1 ] && [ $((10#$1)) -le 65535 ] || die "Ports go from 1 to 65535."; }
@@ -640,5 +659,8 @@ dev-ca)
 	mkdir -p /usr/local/share/ca-certificates
 	openssl x509 -out "/usr/local/share/ca-certificates/osprey-dev-$caller.crt" <<<"$pem"
 	update-ca-certificates >/dev/null ;;
-*) sed -n '2,31s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+developer-mode)
+	[[ ${2:-} =~ ^(on|off)$ ]] || die "developer-mode on|off"
+	developer_mode "$2" ;;
+*) sed -n '2,32s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

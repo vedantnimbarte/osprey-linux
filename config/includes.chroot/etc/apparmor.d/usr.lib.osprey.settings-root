@@ -104,6 +104,14 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
   /usr/sbin/update-initramfs PUx,
   /usr/sbin/update-grub PUx,
 
+  # developer-mode: its sysctl file, then sysctl --system for three keys (ptrace_scope needs CAP_SYS_PTRACE)
+  capability sys_ptrace,
+  /usr/{,s}bin/sysctl ix,
+  /etc/sysctl.conf r,
+  /{etc,run,usr/lib,usr/local/lib}/sysctl.d/{,*} r,
+  /etc/sysctl.d/99-osprey-developer.conf w,
+  @{PROC}/sys/kernel/{yama/ptrace_scope,perf_event_paranoid,dmesg_restrict} rw,
+
   # tpm on/off
   /etc/crypttab r,
   /usr/bin/systemd-cryptenroll Cx -> cryptenroll,
