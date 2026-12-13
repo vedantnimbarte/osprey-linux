@@ -59,6 +59,11 @@ zstd
 pciutils
 usbutils
 util-linux-extra
+# `man` (no Recommends, so name them): the pager, the C library and system call pages for developers
+man-db
+manpages
+manpages-dev
+less
 #if ARCHITECTURES amd64
 nvidia-detect
 #endif

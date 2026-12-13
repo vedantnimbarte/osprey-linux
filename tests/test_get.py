@@ -20,7 +20,7 @@ CATEGORIES = {"Apps", "Editors & Terminals", "Gaming", "Media & Creative", "Prod
               "Development", "AI", "GPU", "Languages"}
 CUSTOM = {"steam", "dev-tools", "mise", "node", "uv", "docker", "lazydocker", "db-postgres", "db-mysql", "db-redis",
           "db-mongodb", "claude-code", "codex", "gemini-cli", "opencode", "ollama", "lmstudio", "dictation",
-          "semantic-search", "cuda", "nvidia-container", "rocm", "tailscale"}
+          "semantic-search", "cuda", "nvidia-container", "rocm", "tailscale", "chezmoi", "nerd-font"}
 for i in items:
     assert {"id", "name", "detail", "icon", "category"} <= set(i), i
     assert i["category"] in CATEGORIES, i
@@ -115,4 +115,7 @@ assert get("remove", "no-such-thing").returncode == 2
 called()
 assert get("install", "obs").returncode == 0
 assert "pkexec /usr/lib/osprey/osprey-get-root obs" in called()
+# A shell's root part makes it the login shell; removing it goes through the root helper too (back to bash).
+assert get("install", "zsh").returncode == 0 and "osprey-get-root zsh" in called()
+assert get("remove", "zsh", debs="zsh").returncode == 0 and "osprey-get-root remove zsh" in called()
 print("osprey-get: all checks passed")

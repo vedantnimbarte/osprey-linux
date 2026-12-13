@@ -94,6 +94,10 @@ if [ "$mode" = remove ]; then
 	rocm) apt_remove rocminfo rocm-smi ;;
 	im-*) apt_remove "$(/usr/bin/osprey-input package "$id")" ;;
 	tailscale) apt_remove tailscale ;;
+	zsh|fish)
+		# Accounts that log in with it go back to bash, so they can still log in.
+		getent passwd | awk -F: -v id="$id" '$7 ~ "/" id "$" { print $1 }' | while read -r u; do usermod -s /bin/bash "$u"; done
+		apt_remove "$id" ;;
 	*)	if [ -n "$FLATPAK" ]; then flatpak uninstall -y --noninteractive "$FLATPAK" || true
 		elif [ -n "$APT" ]; then
 			# shellcheck disable=SC2086 # a list of packages
@@ -163,6 +167,18 @@ tailscale)
 	systemctl enable --now tailscaled.service
 	# The account that installed it may sign in and change settings without sudo (tailscale up).
 	[ -z "$user" ] || tailscale set --operator="$user" 2>/dev/null || true ;;
+network-tools)
+	# Wireshark captures without root: dumpcap gets the capture rights for the wireshark group, which the
+	# installing account joins (from its next login). Debian asks this during the install; answer for it.
+	echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections
+	# shellcheck disable=SC2086 # a list of packages
+	apt_install $APT
+	[ -z "$user" ] || ! getent group wireshark >/dev/null || usermod -aG wireshark "$user" ;;
+zsh|fish)
+	apt_install "$id"
+	# The new shell becomes the installing account's login shell. Not before it's there: in read-only mode
+	# the install is staged, and installing again after the restart finishes it.
+	[ -z "$user" ] || [ ! -x "/usr/bin/$id" ] || usermod -s "/usr/bin/$id" "$user" ;;
 *)	# Data in the catalog: an app from Flathub or Debian packages (and the ports other devices reach it on).
 	if [ -n "$FLATPAK" ]; then flathub "$FLATPAK"
 	elif [ -n "$APT" ]; then
