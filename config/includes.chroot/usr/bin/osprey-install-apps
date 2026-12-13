@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs what was picked in Setup Assistant (queued in /var/lib/osprey/apps-queue), in the
-# background at low priority, then tells the user. Retries on the next boot if the network is down.
+# background at low priority, then tells the user. Retries on the next boot if the network is down or metered.
 # System parts run here as root (osprey-get-root); per-user parts (mise, agents, models…) as the user.
 set -uo pipefail
 Q=/var/lib/osprey/apps-queue
@@ -8,6 +8,7 @@ Q=/var/lib/osprey/apps-queue
 user=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user"])' "$Q")
 apps=$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["apps"]))' "$Q")
 nm-online -q -t 120 || exit 0
+/usr/lib/osprey/metered && exit 0     # phone hotspot or similar: these can be gigabytes
 uid=$(id -u "$user") || exit 1
 home=$(getent passwd "$user" | cut -d: -f6)
 

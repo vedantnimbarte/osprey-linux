@@ -39,6 +39,8 @@ systemd-zram-generator
 earlyoom
 network-manager
 network-manager-openvpn
+# Personal Hotspot (Settings › Wi-Fi): NetworkManager gives joining devices addresses with dnsmasq
+dnsmasq-base
 systemd-timesyncd
 ufw
 wpasupplicant
