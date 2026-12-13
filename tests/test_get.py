@@ -89,7 +89,8 @@ assert get("plan", "web-gmail").stdout.split() == ["chromium", "web-gmail"]
 assert get("plan", "rust").stdout.split() == ["rust"]          # mise (the stub) is there already
 # Any tool from mise needs mise, kind needs Docker too, the Azure CLI comes with uv.
 assert get("plan", "helm").stdout.split() == ["helm"]
-assert get("plan", "kind").stdout.split() == ["docker", "kind"]
+host_docker = any(os.path.exists(p + "/docker") for p in ("/usr/bin", "/bin"))     # CI runners have it: then skipped
+assert get("plan", "kind").stdout.split() == (["kind"] if host_docker else ["docker", "kind"])
 assert get("plan", "azure-cli").stdout.split() == ["uv", "azure-cli"]
 
 # Your own web app: a launcher with the address quoted and the window class Chromium gives it.
