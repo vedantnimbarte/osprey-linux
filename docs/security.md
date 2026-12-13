@@ -12,7 +12,8 @@ and checkable against a known baseline ([compliance.md](compliance.md)). Report 
 | Secure Boot | Stays on: signed shim, GRUB and kernel. With Secure Boot the kernel runs in lockdown (no unsigned modules, no hibernation). Optional **verified boot** also signs the initramfs and command line ([verified-boot.md](verified-boot.md)) |
 | Disk encryption | On by default in the installer (LUKS2, argon2id), at least 8 characters. Turning it off is a choice you make |
 | PIN unlock with the TPM | Optional (System Settings › Fingerprint & Password): a short PIN at start instead of the disk password, below |
-| Firewall | ufw on from the first start: nothing comes in unless it was asked for. Phone Link and LocalSend open their ports when installed. System Settings › Firewall |
+| Firewall | ufw on from the first start: nothing comes in unless it was asked for. Phone Link and LocalSend open their ports when installed; Screen Sharing and Remote Login (SSH) while they are on. System Settings › Firewall |
+| Remote Login (SSH) | Off until turned on in System Settings › Sharing: sshd doesn't even start without `/etc/osprey/remote-login`. On, people sign in with their own account (password or key; **Allow passwords** off: keys only), never as root, with an empty password or as the guest (`/etc/ssh/sshd_config.d/osprey.conf`). Each computer has its own host keys |
 | Mandatory access control | AppArmor, with the profiles Debian ships (`apparmor-profiles-extra`), and profiles for Osprey's own root helpers, in complain mode until they've been tested ([below](#apparmor-profiles-for-ospreys-root-helpers)) |
 | Kernel and network hardening | `/etc/sysctl.d/60-osprey-hardening.conf`: kernel pointers and logs hidden, ptrace limited to a process's own children, no kexec, no unprivileged BPF, redirects and source routing ignored, spoofed sources dropped. Override one in `/etc/sysctl.d/99-local.conf` |
 | Updates | Debian security fixes install by themselves every day, with a snapshot first. Osprey's own updates come from a signed apt repository (`tools/apt-key.sh`) |
@@ -158,7 +159,7 @@ For organisations: everything above, plus:
 - **Read-only system with atomic updates**: apps and system files can't be changed while Osprey runs, not by
   malware and not by mistake. Updates are prepared in a copy and switched in at a restart.
 - **A strict policy** in `/etc/osprey/policy.json` (below): no cloud AI, no coding agents, no Flathub, nothing
-  installed from outside Debian, no automatic login, unknown USB devices blocked.
+  installed from outside Debian, no automatic login, no Remote Login (SSH), unknown USB devices blocked.
 - **USBGuard**: only USB devices plugged in at the first start, and ones an administrator allows in System
   Settings › USB Devices, work. A notice says when one is blocked.
 - **Audit log** (auditd, `/etc/audit/rules.d/50-osprey.rules`): accounts, sudo and polkit, Osprey's policy, USB rules,
@@ -183,6 +184,7 @@ Anything not in the file is allowed. After changing it: `sudo osprey-policy appl
   "flathub": false,
   "internetInstalls": false,
   "autoLogin": false,
+  "remoteLogin": false,
   "usb": "block-new",
   "remoteLog": "https://logs.example.org:19532"
 }
@@ -195,6 +197,7 @@ Anything not in the file is allowed. After changing it: `sudo osprey-policy appl
 | `flathub` | The App Store hides Flathub; `osprey-get` and its root helper refuse Flathub apps |
 | `internetInstalls` | Catalog items fetched from outside Debian and Flathub are refused (mise, uv, Node, agents, Ollama, LM Studio, NVIDIA's container toolkit, Docker images) |
 | `autoLogin` | Automatic login can't be turned on; `apply` turns it off |
+| `remoteLogin` | Remote Login (SSH, System Settings › Sharing) can't be turned on; `apply` turns it off |
 | `usb` | `"block-new"` turns on USBGuard (see above); `"allow"` turns it off |
 | `remoteLog` | A URL starts sending the journal there; `""` stops it |
 

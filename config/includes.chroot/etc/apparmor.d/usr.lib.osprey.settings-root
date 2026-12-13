@@ -15,7 +15,7 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
   capability sys_admin,          # mount, swapon, btrfs
 
   /usr/lib/osprey/settings-root r,
-  /usr/bin/osprey-policy rix,       # get autoLogin
+  /usr/bin/osprey-policy rix,       # get autoLogin, remoteLogin
   /etc/osprey/{,**} r,
   /etc/osprey/ w,
   /etc/osprey/{charge-limit,no-auto-security,tpm-unlock} rw,
@@ -63,6 +63,10 @@ profile osprey-settings-root /usr/lib/osprey/settings-root flags=(complain) {
 
   # firewall (osprey-helper-tools)
   /usr/{,s}bin/ufw Px -> osprey-ufw,
+
+  # remote-login: the mark ssh.service needs to start; remote-passwords: the keys-only drop-in (sshd reloads)
+  /etc/osprey/remote-login rw,
+  /etc/ssh/sshd_config.d/osprey-keys-only.conf rw,
 
   # usb-allow, usb-block (Secure edition): usbguard talks to usbguard-daemon over libqb IPC
   /usr/bin/usbguard ix,

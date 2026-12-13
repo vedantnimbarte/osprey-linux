@@ -71,7 +71,7 @@ sed -i 's/\r$//' auto/config config/hooks/normal/* config/includes.chroot/usr/bi
 find config/includes.chroot/usr/lib/osprey -type f -exec sed -i 's/\r$//' {} +
 
 if [ -n "$DEV_KEY" ]; then
-	echo "openssh-server" > config/package-lists/dev.list.chroot
+	install -D -m 644 /dev/null config/includes.chroot/etc/osprey/remote-login   # Remote Login on (the hook)
 	install -D -m 600 "$DEV_KEY" config/includes.chroot/etc/skel/.ssh/authorized_keys
 	chmod 700 config/includes.chroot/etc/skel/.ssh
 	echo "dev build: SSH enabled for the live user"

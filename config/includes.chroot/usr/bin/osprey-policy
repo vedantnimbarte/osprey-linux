@@ -6,7 +6,8 @@ Osprey's commands and System Settings check it; anything not in the file is allo
   osprey-policy get KEY        the value (JSON), the default when the file doesn't set it
   osprey-policy allows KEY     exit 0 when KEY isn't turned off (scripts: osprey-policy allows agents || exit)
   osprey-policy show           the whole policy with defaults filled in
-  sudo osprey-policy apply     put the system-wide parts into effect: remote logging, USB devices, automatic login
+  sudo osprey-policy apply     put the system-wide parts into effect: remote logging, USB devices, automatic login,
+                               Remote Login
 
 Keys:
   cloudAI           false: no AI on outside services (Claude API); local models (Ollama) still work
@@ -15,6 +16,7 @@ Keys:
   internetInstalls  false: no catalog items fetched from outside Debian and Flathub (mise, uv, Node, agents,
                     Ollama, LM Studio, Docker images…)
   autoLogin         false: automatic login can't be turned on, and is turned off by apply
+  remoteLogin       false: Remote Login (SSH, System Settings › Sharing) can't be turned on, and is turned off by apply
   usb               "allow" (default) | "block-new": only USB devices present at the first start, and ones an
                     administrator allows later (System Settings › USB Devices), work (USBGuard)
   remoteLog         "" | "https://host:19532": send the system journal there (systemd-journal-upload)
@@ -27,10 +29,10 @@ import sys
 
 PATH = "/etc/osprey/policy.json"
 DEFAULTS = {"cloudAI": True, "agents": True, "flathub": True, "internetInstalls": True, "autoLogin": True,
-            "usb": "allow", "remoteLog": ""}
+            "remoteLogin": True, "usb": "allow", "remoteLog": ""}
 # What the Secure edition starts with (osprey-firstboot); an administrator edits the file afterwards.
 SECURE = {"cloudAI": False, "agents": False, "flathub": False, "internetInstalls": False, "autoLogin": False,
-          "usb": "block-new", "remoteLog": ""}
+          "remoteLogin": False, "usb": "block-new", "remoteLog": ""}
 UPLOAD_CONF = "/etc/systemd/journal-upload.conf.d/osprey.conf"
 
 
@@ -106,6 +108,8 @@ def apply(p):
     apply_remote_log(p["remoteLog"])
     if not allows(p, "autoLogin"):
         run("/usr/lib/osprey/settings-root", "autologin", "off")
+    if not allows(p, "remoteLogin"):
+        run("/usr/lib/osprey/settings-root", "remote-login", "off")
     print("Policy applied.")
 
 

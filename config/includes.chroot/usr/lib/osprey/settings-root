@@ -15,6 +15,8 @@
 #   settings-root fw-block-all on|off        deny every new incoming connection, allowed ones too
 #   settings-root fw-allow PORT[/tcp|/udp] | FROM:TO/tcp|udp | APP
 #   settings-root fw-delete NUMBER | PORT/tcp|udp   rule number from fw-status, or the port fw-allow let in
+#   settings-root remote-login on|off        the SSH server (Sharing › Remote Login), and 22/tcp in the firewall
+#   settings-root remote-passwords on|off    off: Remote Login takes keys only (~/.ssh/authorized_keys), no passwords
 #   settings-root hibernate on|off           a swap file the size of memory (@swap subvolume) + resume=; restart after
 #   settings-root auto-security on|off       install Debian security updates by themselves (/usr/lib/osprey/auto-update)
 #   settings-root usb-allow|usb-block ID     let a USB device work, or not, from now on (USBGuard; ID from list-devices)
@@ -507,6 +509,26 @@ fw_allow() {
 	ufw allow "$s"
 }
 
+# ---------------------------------------------------------------- Remote Login (SSH)
+# sshd starts only while REMOTE exists (/etc/systemd/system/ssh.service.d/osprey.conf), so installing or updating
+# openssh-server never turns it on. Who may sign in: /etc/ssh/sshd_config.d/osprey.conf.
+REMOTE=/etc/osprey/remote-login
+KEYS_ONLY=/etc/ssh/sshd_config.d/osprey-keys-only.conf
+remote_on() {
+	[ "$(/usr/bin/osprey-policy get remoteLogin 2>/dev/null)" = false ] && die "Remote Login is turned off by the administrator."
+	[ -e /usr/lib/systemd/system/ssh.service ] || die "Remote Login needs the SSH server (sudo apt install openssh-server)."
+	mkdir -p /etc/osprey
+	touch "$REMOTE"
+	systemctl enable --now --quiet ssh.service || { remote_off; die "The SSH server didn't start (journalctl -u ssh)."; }
+	if command -v ufw >/dev/null; then ufw allow 22/tcp >/dev/null; fi
+}
+remote_off() {
+	rm -f "$REMOTE"
+	# Stops listening; sessions already open carry on until they log out (ssh.service: KillMode=process).
+	systemctl disable --now --quiet ssh.socket ssh.service 2>/dev/null || true
+	if command -v ufw >/dev/null; then ufw delete allow 22/tcp >/dev/null 2>&1 || true; fi
+}
+
 case "${1:-}" in
 charge-limit) charge_limit "${2:-}" ;;
 charge-apply) charge_apply ;;
@@ -554,6 +576,15 @@ fw-delete)
 		[[ ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || die "fw-delete NUMBER | PORT/tcp|udp"
 		ufw --force delete "$2"
 	fi ;;
+remote-login)
+	case "${2:-}" in on) remote_on ;; off) remote_off ;; *) die "remote-login on|off" ;; esac ;;
+remote-passwords)
+	case "${2:-}" in
+	on) rm -f "$KEYS_ONLY" ;;
+	off) printf '# Written by System Settings > Sharing (Allow passwords off): changes here are replaced.\nPasswordAuthentication no\n' > "$KEYS_ONLY" ;;
+	*) die "remote-passwords on|off" ;;
+	esac
+	systemctl try-reload-or-restart ssh.service 2>/dev/null || true ;;
 usb-allow|usb-block)
 	command -v usbguard >/dev/null || die "USB device control (USBGuard) isn't installed."
 	[[ ${2:-} =~ ^[0-9]{1,6}$ ]] || die "$1 ID"
@@ -609,5 +640,5 @@ dev-ca)
 	mkdir -p /usr/local/share/ca-certificates
 	openssl x509 -out "/usr/local/share/ca-certificates/osprey-dev-$caller.crt" <<<"$pem"
 	update-ca-certificates >/dev/null ;;
-*) sed -n '2,29s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '2,31s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

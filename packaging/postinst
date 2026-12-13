@@ -100,5 +100,12 @@ if [ -e /usr/lib/systemd/system/keyd.service ] && ! ls /etc/keyd/*.conf >/dev/nu
 	[ ! -d /run/systemd/system ] || systemctl stop keyd.service 2>/dev/null || true
 fi
 
+# openssh-server's install enables sshd; Osprey runs it only while Remote Login is on (Settings › Sharing:
+# /etc/osprey/remote-login, which ssh.service.d/osprey.conf also requires before it starts).
+if [ -e /usr/lib/systemd/system/ssh.service ] && [ ! -e /etc/osprey/remote-login ]; then
+	deb-systemd-helper disable ssh.service >/dev/null || true
+	[ ! -d /run/systemd/system ] || systemctl stop ssh.service 2>/dev/null || true
+fi
+
 # GTK defaults (etc/dconf/db/local.d).
 command -v dconf >/dev/null && dconf update || true
