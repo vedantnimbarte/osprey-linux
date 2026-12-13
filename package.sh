@@ -52,6 +52,8 @@ sed -i 's/\r$//' "$pkg"/usr/bin/* "$pkg"/usr/lib/osprey/* "$pkg"/etc/initramfs-t
 for app in $(grep -l '^import "ui"$' "$pkg"/usr/share/osprey/*/shell.qml); do ln -sfn ../ui "$(dirname "$app")/ui"; done
 # The shell, installer and greeter are Quickshell configs of their own: they get the translations as a link.
 for dir in shell installer greeter; do ln -sfn ../ui/I18n.qml "$pkg/usr/share/osprey/$dir/I18n.qml"; done
+# The menu bar's microphone/camera/screen dots use the same watcher as Privacy settings.
+ln -sfn ../ui/Privacy.qml "$pkg/usr/share/osprey/shell/Privacy.qml"
 # Quickshell only loads files inside an app's folder: the Calculator gets the shell's maths as a link.
 ln -sfn ../shell/logic.js "$pkg/usr/share/osprey/calculator/logic.js"
 echo "$base" > "$pkg/usr/share/osprey/version"

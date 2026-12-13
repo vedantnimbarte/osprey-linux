@@ -91,6 +91,7 @@ PanelWindow {
         ["battery", "Battery", "charge limit energy power saving health", "battery"], ["notifications", "Notifications", "banners alerts sounds apps", "preferences-desktop-notification"],
         ["users", "Users", "accounts add user admin automatic login", "system-users"], ["firewall", "Firewall", "ufw ports block incoming security", "security-high"],
         ["sharing", "Sharing", "screen sharing remote desktop vnc control", "preferences-system-sharing"],
+        ["privacy", "Privacy", "location camera microphone screen sharing permissions flatpak", "preferences-system-privacy"],
         ["datetime", "Date & Time", "time zone clock 24-hour ntp", "preferences-system-time"], ["language", "Language & Region", "locale formats region", "preferences-desktop-locale"],
         ["defaults", "Default Apps", "browser mail default application open with", "preferences-desktop-default-applications"], ["login", "Login Items", "startup autostart", "system-run"],
     ]

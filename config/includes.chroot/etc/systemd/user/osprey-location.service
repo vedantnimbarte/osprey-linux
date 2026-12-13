@@ -1,0 +1,13 @@
+# Location Services (System Settings › Privacy turns it on with systemctl --user enable --now; off by default).
+# While this runs, apps can get a location from geoclue; without it geoclue refuses them all.
+[Unit]
+Description=Osprey: Location Services (geoclue agent)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/lib/osprey/location-agent
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
