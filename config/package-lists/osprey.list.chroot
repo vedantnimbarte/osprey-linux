@@ -207,6 +207,9 @@ python3-gi
 gir1.2-glib-2.0
 hyprsunset
 wf-recorder
+# Screen Sharing (Settings › Sharing): VNC server; openssl makes its encryption key
+wayvnc
+openssl
 btrbk
 rsync
 libglib2.0-bin

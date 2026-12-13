@@ -1,0 +1,13 @@
+# Screen Sharing (System Settings > Sharing): wayvnc while you're logged in to the desktop.
+# Enabled and started by osprey-screen-sharing on; its config (password, key) is ~/.config/wayvnc.
+[Unit]
+Description=Osprey: Screen Sharing (VNC)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/osprey-screen-sharing serve
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

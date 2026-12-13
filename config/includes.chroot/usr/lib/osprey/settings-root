@@ -12,7 +12,7 @@
 #   settings-root fw-enable on|off
 #   settings-root fw-block-all on|off        deny every new incoming connection, allowed ones too
 #   settings-root fw-allow PORT[/tcp|/udp] | FROM:TO/tcp|udp | APP
-#   settings-root fw-delete NUMBER           rule number from fw-status
+#   settings-root fw-delete NUMBER | PORT/tcp|udp   rule number from fw-status, or the port fw-allow let in
 #   settings-root hibernate on|off           a swap file the size of memory (@swap subvolume) + resume=; restart after
 #   settings-root auto-security on|off       install Debian security updates by themselves (/usr/lib/osprey/auto-update)
 #   settings-root usb-allow|usb-block ID     let a USB device work, or not, from now on (USBGuard; ID from list-devices)
@@ -486,8 +486,13 @@ fw-block-all)
 fw-allow) fw_allow "${2:-}" ;;
 fw-delete)
 	need_ufw
-	[[ ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || die "fw-delete NUMBER"
-	ufw --force delete "$2" ;;
+	if [[ ${2:-} =~ ^([0-9]{1,5})/(tcp|udp)$ ]]; then
+		port_ok "${BASH_REMATCH[1]}"
+		ufw delete allow "$2"      # e.g. Screen Sharing turned off closes 5900/tcp (IPv4 and IPv6 rules)
+	else
+		[[ ${2:-} =~ ^[1-9][0-9]{0,3}$ ]] || die "fw-delete NUMBER | PORT/tcp|udp"
+		ufw --force delete "$2"
+	fi ;;
 usb-allow|usb-block)
 	command -v usbguard >/dev/null || die "USB device control (USBGuard) isn't installed."
 	[[ ${2:-} =~ ^[0-9]{1,6}$ ]] || die "$1 ID"
