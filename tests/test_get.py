@@ -55,9 +55,20 @@ for name, body in STUBS.items():
         f.write("#!/bin/bash\n" + body + "\n")
     os.chmod(os.path.join(stubs, name), 0o755)
 
+# The machine's own commands, minus the tools osprey-get takes as "installed" when it finds them
+# (CI runners have docker, uv, az…), so the results don't depend on where the test runs.
+HOST_TOOLS = {"docker", "uv", "az", "lazydocker", "codex", "gemini", "opencode", "whisper-ctranslate2", "nvcc",
+              "nvidia-ctk", "rocminfo", "tailscale", "chezmoi", "starship", "zsh", "fish", "distrobox"}
+hostbin = os.path.join(home, "hostbin")
+os.makedirs(hostbin)
+for d in ("/bin", "/usr/bin"):
+    for name in os.listdir(d):
+        if name not in HOST_TOOLS and not os.path.lexists(os.path.join(hostbin, name)):
+            os.symlink(os.path.join(d, name), os.path.join(hostbin, name))
+
 
 def get(*args, debs="", flatpaks="", mise=""):
-    env = dict(os.environ, HOME=home, PATH=stubs + ":/usr/bin:/bin", CALLS=calls, FAKE_DEBS=debs,
+    env = dict(os.environ, HOME=home, PATH=stubs + ":" + hostbin, CALLS=calls, FAKE_DEBS=debs,
                OSPREY_CATALOG=CATALOG, OSPREY_SETS=SETS,
                FAKE_FLATPAKS=flatpaks, FAKE_MISE=mise, DBUS_SESSION_BUS_ADDRESS="x")
     env.pop("XDG_CACHE_HOME", None)
@@ -89,8 +100,7 @@ assert get("plan", "web-gmail").stdout.split() == ["chromium", "web-gmail"]
 assert get("plan", "rust").stdout.split() == ["rust"]          # mise (the stub) is there already
 # Any tool from mise needs mise, kind needs Docker too, the Azure CLI comes with uv.
 assert get("plan", "helm").stdout.split() == ["helm"]
-host_docker = any(os.path.exists(p + "/docker") for p in ("/usr/bin", "/bin"))     # CI runners have it: then skipped
-assert get("plan", "kind").stdout.split() == (["kind"] if host_docker else ["docker", "kind"])
+assert get("plan", "kind").stdout.split() == ["docker", "kind"]
 assert get("plan", "azure-cli").stdout.split() == ["uv", "azure-cli"]
 
 # Your own web app: a launcher with the address quoted and the window class Chromium gives it.
