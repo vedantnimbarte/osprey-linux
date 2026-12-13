@@ -106,6 +106,7 @@ PAGES = {"wifi": "wifi", "wi-fi": "wifi", "network": "network", "vpn": "network"
          "defaults": "defaults", "default": "defaults", "browser": "defaults", "mail": "defaults", "apps": "defaults",
          "login": "login", "startup": "login", "autostart": "login",
          "notifications": "notifications", "notification": "notifications",
+         "privacy": "privacy", "location": "privacy", "camera": "privacy", "permissions": "privacy",
          "firewall": "firewall", "ufw": "firewall", "usb": "usb", "usbguard": "usb",
          "appearance": "appearance", "wallpaper": "appearance", "theme": "appearance", "themes": "appearance", "desktop": "desktop", "dock": "desktop", "corners": "desktop", "widgets": "widgets", "widget": "widgets",
          "display": "displays", "displays": "displays", "monitor": "displays", "night": "displays", "sound": "sound",

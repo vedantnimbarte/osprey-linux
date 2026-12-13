@@ -36,6 +36,7 @@ ShellRoot {
         { sep: true },
         { id: "users", title: I18n.tr("Users"), icon: "system-users-symbolic", color: "#0a84ff" },
         { id: "password", title: I18n.tr("Fingerprint & Password"), icon: "dialog-password-symbolic", color: "#ff453a" },
+        { id: "privacy", title: I18n.tr("Privacy"), icon: "changes-prevent-symbolic", color: "#0a84ff" },
         { id: "firewall", title: I18n.tr("Firewall"), icon: "security-high-symbolic", color: "#0a84ff" },
         { id: "usb", title: I18n.tr("USB Devices"), icon: "drive-removable-media-symbolic", color: "#ff9f0a" },
         { sep: true },
